@@ -428,11 +428,14 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-500">
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-[#2f7a78] inline-block"></span>物資集結口 (起點)</span>
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-rose-600 inline-block"></span>救災裝車碼頭 (終點)</span>
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-sky-600 inline-block"></span>積水封鎖區</span>
+                    <div class="flex flex-wrap items-center justify-center gap-3.5 text-xs text-slate-500">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-[#2f7a78] inline-block"></span>集結口 (起點)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-[#eef6f5] border border-[#2f7a78]/50 inline-block"></span>1A~1E 貨架</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-slate-100 border border-slate-300 inline-block"></span>各倉儲分區</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-rose-700 inline-block"></span>第一步警戒禁行</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-sky-600 inline-block"></span>手動積水封鎖</span>
                         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-amber-300 inline-block"></span>安全避障動線</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-rose-600 inline-block"></span>裝車碼頭 (終點)</span>
                     </div>
 
                     <!-- 即時積水災情影響與搶救連動卡片 -->
@@ -719,7 +722,7 @@
     <!-- 完整東部防災物流邏輯與持久化引擎 -->
     <script>
         // ==================== 常數與持久化儲存設定 ====================
-        const STORAGE_KEY = 'east_tw_disaster_wms_v2';
+        const STORAGE_KEY = 'east_tw_disaster_wms_v4';
         const COLS = 5;
         const MAX_LAYERS = 3;
         const MAX_CAPACITY = COLS * MAX_LAYERS; // 15 件
@@ -762,10 +765,8 @@
                 outboundLogs: [],
                 priorityZones: ['HL-N-1F', 'YL-MID'],
                 mazeObstacles: [
-                    '1,1', '2,1', '3,1',
-                    '0,4', '1,4',
-                    '4,4', '5,4', '5,5',
-                    '6,2', '7,2'
+                    '1,4', '1,5',
+                    '4,4', '5,4'
                 ],
                 emergencyBufferStack: [],
                 emergencySafeStack: []
@@ -866,15 +867,17 @@
         // ==================== 一鍵模擬颱風積水警報 ====================
         function triggerTyphoonDrill() {
             appState.priorityZones = ['HL-N-1F', 'YL-MID', 'TT-S'];
-            const obsSet = new Set(appState.mazeObstacles);
-            obsSet.add('0,4');
-            obsSet.add('1,4');
+            const obsSet = new Set();
+            appState.priorityZones.forEach(zid => {
+                const z = ZONE_META.find(item => item.id === zid);
+                if (z && z.coords) z.coords.forEach(pt => obsSet.add(pt));
+            });
             appState.mazeObstacles = Array.from(obsSet);
             appState.workMode = 'typhoon';
             appState.activeTab = 'safety-zone';
             saveState();
             renderAllPanels();
-            showToast('已觸發花蓮北區轉運站颱風積水警報，啟動 7 步驟應變流程', 'warn');
+            showToast('已觸發颱風豪雨警報！第一步警戒站點已同步標記至倉內平面地圖', 'warn');
         }
 
         // ==================== 備份匯出與還原 ====================
@@ -1713,18 +1716,19 @@
 
         function isColumnNearFlood(colIdx) {
             const obs = new Set(appState.mazeObstacles);
-            return obs.has(`0,${colIdx}`) || obs.has(`1,${colIdx}`);
+            const mapCol = colIdx + 1; // 1A->col 1, 1B->col 2, 1C->col 3, 1D->col 4, 1E->col 5
+            return obs.has(`0,${mapCol}`) || obs.has(`1,${mapCol}`);
         }
 
         // ==================== 模組 C: 花東轉運站巡檢與倉內積水避障動線 ====================
         const ZONE_META = [
-            { id: 'ROOT', name: '花東防災物流總控中心' },
-            { id: 'HL-N', name: '花蓮北區轉運站 (主倉)' },
-            { id: 'HL-N-1F', name: '花蓮站 1F 低窪防汛區' },
-            { id: 'HL-N-2F', name: '花蓮站 2F 高架乾燥倉' },
-            { id: 'YL-MID', name: '玉里縱谷中繼補給站' },
-            { id: 'TT-S', name: '台東南區海線轉運站' },
-            { id: 'MT-W', name: '秀林／太魯閣山區前進倉' }
+            { id: 'ROOT', name: '花東防災物流總控中心', shortName: '總控中心', coords: ['3,3'] },
+            { id: 'HL-N', name: '花蓮北區轉運站 (主倉)', shortName: '花蓮主倉', coords: ['2,1', '2,2'] },
+            { id: 'HL-N-1F', name: '花蓮站 1F 低窪防汛區', shortName: '1F低窪區', coords: ['1,4', '1,5'] },
+            { id: 'HL-N-2F', name: '花蓮站 2F 高架乾燥倉', shortName: '2F乾燥倉', coords: ['0,7', '1,7'] },
+            { id: 'YL-MID', name: '玉里縱谷中繼補給站', shortName: '玉里中繼倉', coords: ['4,4', '5,4'] },
+            { id: 'TT-S', name: '台東南區海線轉運站', shortName: '台東轉運倉', coords: ['6,2', '7,2'] },
+            { id: 'MT-W', name: '秀林／太魯閣山區前進倉', shortName: '太魯閣倉', coords: ['3,1', '4,1'] }
         ];
 
         const ZONE_TRAVERSALS = {
@@ -1735,11 +1739,25 @@
 
         function togglePriorityZone(zoneId) {
             const set = new Set(appState.priorityZones);
-            if (set.has(zoneId)) set.delete(zoneId);
-            else set.add(zoneId);
+            const obsSet = new Set(appState.mazeObstacles);
+            const zoneObj = ZONE_META.find(z => z.id === zoneId);
+            const coords = zoneObj?.coords || [];
+
+            if (set.has(zoneId)) {
+                set.delete(zoneId);
+                coords.forEach(pt => obsSet.delete(pt));
+                if (zoneObj) showToast(`已解除「${zoneObj.name}」警戒，平面地圖同步開放通行`, 'info');
+            } else {
+                set.add(zoneId);
+                coords.forEach(pt => obsSet.add(pt));
+                if (zoneObj) showToast(`已標記「${zoneObj.name}」積水警戒，平面地圖已同步封鎖該區！`, 'warn');
+            }
             appState.priorityZones = Array.from(set);
+            appState.mazeObstacles = Array.from(obsSet);
             saveState();
             renderZoneInspection();
+            renderSafetyMaze();
+            renderShelfGrid();
         }
 
         function renderZoneInspection() {
@@ -1773,20 +1791,38 @@
             }
         }
 
+        function getZoneByCoord(r, c) {
+            const key = `${r},${c}`;
+            return ZONE_META.find(z => z.coords && z.coords.includes(key)) || null;
+        }
+
+        function getMazeLandmarkName(r, c) {
+            if (r === 0 && c === 0) return '物資集結口 (起點)';
+            if (r === 7 && c === 7) return '救災裝車碼頭 (終點)';
+            if (r === 0 && c >= 1 && c <= 5) return `1${COL_NAMES[c - 1]} 貨架區`;
+            const zone = getZoneByCoord(r, c);
+            if (zone) return `${zone.name} (${zone.shortName})`;
+            if (r === 7 && c === 0) return '抽水機待命區';
+            return `走道 (${r + 1},${c + 1})`;
+        }
+
         function toggleSafetyMazeCell(r, c) {
             if ((r === 0 && c === 0) || (r === 7 && c === 7)) {
                 showToast('物資集結口與救災裝車碼頭不可封鎖', 'warn');
                 return;
             }
             const key = `${r},${c}`;
+            const landmark = getMazeLandmarkName(r, c);
             const set = new Set(appState.mazeObstacles);
             if (set.has(key)) {
                 set.delete(key);
-                showToast(`已解除座標 (${r + 1},${c + 1}) 積水封鎖`, 'info');
+                showToast(`已解除「${landmark}」積水封鎖`, 'info');
             } else {
                 set.add(key);
-                if ((r === 0 || r === 1) && c < COLS) {
-                    showToast(`警告：積水封鎖已逼近 1${COL_NAMES[c]} 低窪貨架！`, 'warn');
+                if ((r === 0 || r === 1) && c >= 1 && c <= 5) {
+                    showToast(`淹水警報：「${landmark}」已標記積水，請留意低窪層物資！`, 'warn');
+                } else {
+                    showToast(`已標記「${landmark}」為積水封鎖區`, 'info');
                 }
             }
             appState.mazeObstacles = Array.from(set);
@@ -1797,11 +1833,12 @@
 
         function resetSafetyDefaults() {
             appState.priorityZones = ['HL-N-1F', 'YL-MID'];
-            appState.mazeObstacles = ['1,1', '2,1', '3,1', '0,4', '1,4', '4,4', '5,4', '5,5', '6,2', '7,2'];
+            appState.mazeObstacles = ['1,4', '1,5', '4,4', '5,4'];
             saveState();
             renderZoneInspection();
             renderSafetyMaze();
-            showToast('已還原預設颱風警戒與積水封鎖設定', 'info');
+            renderShelfGrid();
+            showToast('已還原預設站點警戒與平面地圖封鎖設定', 'info');
         }
 
         function clearAllObstacles() {
@@ -1851,32 +1888,76 @@
                 }
             }
 
+            const priZoneSet = new Set(appState.priorityZones || []);
             let html = '';
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
                     const key = `${r},${c}`;
                     const isStart = (r === 0 && c === 0);
                     const isEnd = (r === 7 && c === 7);
+                    const isShelfZone = (r === 0 && c >= 1 && c <= 5);
+                    const shelfLabel = isShelfZone ? `1${COL_NAMES[c - 1]}` : '';
+                    const warehouseZone = getZoneByCoord(r, c);
+                    const isFromStep1Alert = warehouseZone && priZoneSet.has(warehouseZone.id);
+                    const isPumpZone = (r === 7 && c === 0);
                     const isObs = obsSet.has(key);
                     const isPath = pathSet.has(key);
+                    const landmarkTitle = getMazeLandmarkName(r, c);
 
-                    let cls = 'bg-white border-slate-200 hover:border-[#2f7a78]';
-                    let text = '';
+                    let cls = 'bg-white border-slate-200 hover:border-[#2f7a78] text-slate-500';
+                    let innerHtml = `<span class="text-[9px] text-slate-300">${r + 1}-${c + 1}</span>`;
+
                     if (isStart) {
-                        cls = 'bg-[#2f7a78] border-[#266563] text-white font-medium';
-                        text = '起';
+                        cls = 'bg-[#2f7a78] border-[#266563] text-white font-medium shadow-2xs';
+                        innerHtml = `<div class="flex flex-col items-center leading-tight"><span class="text-[11px] font-bold">起點</span><span class="text-[9px] opacity-90">集結口</span></div>`;
                     } else if (isEnd) {
-                        cls = 'bg-rose-600 border-rose-700 text-white font-medium';
-                        text = '終';
+                        cls = 'bg-rose-600 border-rose-700 text-white font-medium shadow-2xs';
+                        innerHtml = `<div class="flex flex-col items-center leading-tight"><span class="text-[11px] font-bold">終點</span><span class="text-[9px] opacity-90">裝車碼頭</span></div>`;
+                    } else if (isShelfZone) {
+                        if (isObs) {
+                            cls = 'bg-sky-600 border-rose-500 ring-2 ring-rose-400/70 text-white font-medium';
+                            innerHtml = `<div class="flex flex-col items-center leading-tight"><span class="text-[11px] font-bold">${shelfLabel}</span><span class="text-[9px] flex items-center gap-0.5"><i class="fa-solid fa-water"></i>淹水</span></div>`;
+                        } else if (isPath) {
+                            cls = 'bg-amber-200 border-[#2f7a78] text-slate-900 font-medium';
+                            innerHtml = `<div class="flex flex-col items-center leading-tight"><span class="text-[11px] font-bold text-[#2f7a78]">${shelfLabel}</span><span class="text-[9px]">貨架•通</span></div>`;
+                        } else {
+                            cls = 'bg-[#eef6f5] border-[#2f7a78]/45 hover:border-[#2f7a78] text-[#2f7a78] font-medium';
+                            innerHtml = `<div class="flex flex-col items-center leading-tight"><span class="text-[11px] font-bold">${shelfLabel}</span><span class="text-[9px] opacity-80">貨架區</span></div>`;
+                        }
+                    } else if (warehouseZone) {
+                        if (isObs) {
+                            cls = isFromStep1Alert
+                                ? 'bg-rose-700 border-rose-800 text-white font-medium shadow-2xs'
+                                : 'bg-sky-600 border-sky-700 text-white font-medium';
+                            innerHtml = `<div class="flex flex-col items-center text-center leading-tight">
+                                <span class="text-[9px] font-bold truncate max-w-[46px]">${warehouseZone.shortName}</span>
+                                <span class="text-[8px] mt-0.5 flex items-center gap-0.5"><i class="fa-solid fa-ban"></i>禁行</span>
+                            </div>`;
+                        } else if (isPath) {
+                            cls = 'bg-amber-200 border-[#2f7a78] text-slate-900 font-medium';
+                            innerHtml = `<div class="flex flex-col items-center text-center leading-tight">
+                                <span class="text-[9px] font-bold text-[#2f7a78] truncate max-w-[46px]">${warehouseZone.shortName}</span>
+                                <span class="text-[8px]">可通行</span>
+                            </div>`;
+                        } else {
+                            cls = 'bg-slate-100/90 border-slate-300 hover:border-[#2f7a78] text-slate-700';
+                            innerHtml = `<div class="flex flex-col items-center text-center leading-tight">
+                                <span class="text-[9px] font-medium truncate max-w-[46px]">${warehouseZone.shortName}</span>
+                                <span class="text-[8px] text-slate-400">倉儲區</span>
+                            </div>`;
+                        }
                     } else if (isObs) {
                         cls = 'bg-sky-600 border-sky-700 text-white';
-                        text = '<i class="fa-solid fa-water text-[11px]"></i>';
+                        innerHtml = `<div class="flex flex-col items-center leading-tight"><i class="fa-solid fa-water text-[11px]"></i><span class="text-[8px] mt-0.5">積水</span></div>`;
                     } else if (isPath) {
                         cls = 'bg-amber-200 border-amber-300 text-amber-950 font-medium';
-                        text = '•';
+                        innerHtml = `<span class="text-[10px] font-bold">${isPumpZone ? '抽水機' : '•'}</span>`;
+                    } else if (isPumpZone) {
+                        cls = 'bg-slate-100 border-slate-300 hover:border-[#2f7a78] text-slate-700';
+                        innerHtml = `<div class="flex flex-col items-center leading-tight"><i class="fa-solid fa-faucet-drip text-[10px] text-sky-700"></i><span class="text-[9px]">抽水機</span></div>`;
                     }
 
-                    html += `<div onclick="toggleSafetyMazeCell(${r}, ${c})" class="cursor-pointer rounded border ${cls} flex items-center justify-center text-xs select-none transition">${text}</div>`;
+                    html += `<div onclick="toggleSafetyMazeCell(${r}, ${c})" title="${landmarkTitle}（點擊切換積水/禁行狀態）" class="cursor-pointer rounded border ${cls} flex items-center justify-center p-0.5 select-none transition">${innerHtml}</div>`;
                 }
             }
             container.innerHTML = html;
