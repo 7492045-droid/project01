@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -95,7 +94,7 @@
     <!-- 隱藏的 JSON 匯入檔案選擇器 -->
     <input type="file" id="json-import-input" accept=".json" class="hidden" onchange="handleImportJSON(event)">
 
-    <!-- 頂部極簡狀態列（低飽和深青灰條，呼應參考圖頂部瀏覽器/系統工具列質感） -->
+    <!-- 頂部極簡狀態列（深青灰條） -->
     <div class="bg-[#25434c] text-slate-200 text-xs no-print">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-3">
@@ -140,7 +139,7 @@
         </div>
     </div>
 
-    <!-- 品牌置白標頭與極簡文字導覽列（完全復刻參考圖的留白比例與色調） -->
+    <!-- 品牌置白標頭與極簡文字導覽列 -->
     <header class="bg-white border-b border-slate-100 sticky top-0 z-30 no-print">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-4 space-y-5">
             <!-- 第一排：左側品牌文字 + 右側膠囊搜尋框 -->
@@ -152,7 +151,7 @@
                     <span class="text-xs text-slate-400 tracking-widest font-light">EASTERN TAIWAN DISASTER WMS</span>
                 </div>
 
-                <!-- 右側極簡圓角膠囊搜尋框（全域即時定位貨物/物資） -->
+                <!-- 右側極簡圓角膠囊搜尋框 -->
                 <div class="relative w-full sm:w-64">
                     <input type="text" id="global-quick-search" oninput="handleGlobalQuickSearch(this.value)" placeholder="搜尋物資編號或品名..."
                         class="w-full pl-4 pr-9 py-1.5 rounded-full bg-slate-50/70 border border-slate-200 text-xs text-slate-600 placeholder-slate-400 focus:outline-none focus:border-[#2f7a78] focus:bg-white transition">
@@ -160,17 +159,17 @@
                 </div>
             </div>
 
-            <!-- 第二排：乾淨的文字型分頁導覽列（無厚重底色塊，採底線指示） -->
+            <!-- 第二排：乾淨的文字型分頁導覽列 -->
             <nav id="module-nav" class="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar text-[13px]">
                 <!-- 動態產生文字分頁 -->
             </nav>
         </div>
     </header>
 
-    <!-- 簡潔大氣的橫幅視覺區（Hero Banner，呼應參考圖的極簡建築/空間留白感與中央疊字框） -->
+    <!-- 簡潔大氣的橫幅視覺區（Hero Banner） -->
     <section class="relative bg-gradient-to-r from-[#eef3f4] via-[#e3ecee] to-[#d6e3e5] border-b border-slate-200/70 no-print">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col md:flex-row items-center justify-between gap-6">
-            <!-- 左側：極簡核心即時數據（細線分隔，不搶視覺） -->
+            <!-- 左側：極簡核心即時數據 -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 w-full md:w-auto">
                 <div class="border-l-2 border-[#2f7a78] pl-3">
                     <div class="text-[11px] text-slate-500 tracking-wider">在庫物資 / 急件</div>
@@ -186,23 +185,23 @@
                     </div>
                 </div>
                 <div class="border-l-2 border-slate-300 pl-3">
-                    <div class="text-[11px] text-slate-500 tracking-wider">已集結 / 搬運次數</div>
+                    <div class="text-[11px] text-slate-500 tracking-wider">待發車集結 / 搬運</div>
                     <div class="text-xl font-medium text-slate-800 mt-0.5">
                         <span id="kpi-shipped-count">0</span><span class="text-xs font-normal text-slate-500">件</span> / <span id="kpi-move-count" class="text-amber-700">0</span><span class="text-xs font-normal text-slate-500">次</span>
                     </div>
                 </div>
                 <div class="border-l-2 border-slate-300 pl-3">
-                    <div class="text-[11px] text-slate-500 tracking-wider">救災派車預估</div>
+                    <div class="text-[11px] text-slate-500 tracking-wider">已送達災區物資</div>
                     <div class="text-xl font-medium text-[#2f7a78] mt-0.5">
-                        <span id="kpi-truck-count">0</span> <span class="text-xs font-normal text-slate-500">車次</span>
+                        <span id="kpi-delivered-count">0</span> <span class="text-xs font-normal text-slate-500">件</span>
                     </div>
                 </div>
             </div>
 
-            <!-- 右側：呼應參考圖「台灣精制 / 了解更多」的極簡線框敘事卡片 -->
+            <!-- 右側：極簡線框敘事卡片 -->
             <div class="text-center md:text-right space-y-2 shrink-0">
                 <div class="text-lg sm:text-xl font-normal tracking-[0.18em] text-slate-700">花東韌性 • 精準調度</div>
-                <p class="text-xs text-slate-500 font-light tracking-wide">防汛墊高倉儲配置、積水避障動線與救災急件優先排程</p>
+                <p class="text-xs text-slate-500 font-light tracking-wide">防汛墊高倉儲配置、積水避障動線與救災車隊送達簽收</p>
                 <div class="pt-1">
                     <button onclick="goToNextPage()" class="px-5 py-1.5 border border-slate-500/70 hover:border-[#2f7a78] hover:bg-[#2f7a78] hover:text-white text-slate-700 text-xs tracking-widest transition">
                         推進作業流程
@@ -212,7 +211,7 @@
         </div>
     </section>
 
-    <!-- 主作業區（保留大量留白、細框線與圖鑑卡片式排版） -->
+    <!-- 主作業區 -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
 
         <!-- ==================== 模組 A: 救災物資入庫建檔與理貨 ==================== -->
@@ -334,7 +333,7 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- 左側：1A ~ 1E 貨架檢視（呼應參考圖左下/右下整齊格線卡片感） -->
+                <!-- 左側：1A ~ 1E 貨架檢視 -->
                 <div class="lg:col-span-8 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5">
@@ -415,7 +414,7 @@
                 </div>
 
                 <!-- 右側：8x8 倉內積水安全通行地圖 -->
-                <div id="safety-maze-col" class="lg:col-span-7 bg-[#fafbfc] border border-slate-200/80 rounded-md p-5 space-y-3">
+                <div id="safety-maze-col" class="lg:col-span-7 bg-[#fafbfc] border border-slate-200/80 rounded-md p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-sm font-medium text-slate-800">倉內平面避障地圖（點擊格子標記積水封鎖）</span>
                         <span id="maze-route-badge" class="px-3 py-0.5 rounded-full bg-[#eef6f5] text-[#2f7a78] border border-[#2f7a78]/30 text-xs font-medium">
@@ -423,17 +422,22 @@
                         </span>
                     </div>
 
-                    <div class="flex justify-center py-2">
+                    <div class="flex justify-center py-1">
                         <div id="safety-maze-grid" class="grid grid-cols-8 gap-1.5 w-full max-w-md aspect-square">
                             <!-- 動態生成 8x8 -->
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-500 pt-1">
+                    <div class="flex flex-wrap items-center justify-center gap-5 text-xs text-slate-500">
                         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-[#2f7a78] inline-block"></span>物資集結口 (起點)</span>
                         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-rose-600 inline-block"></span>救災裝車碼頭 (終點)</span>
                         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-sky-600 inline-block"></span>積水封鎖區</span>
                         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-amber-300 inline-block"></span>安全避障動線</span>
+                    </div>
+
+                    <!-- 即時積水災情影響與搶救連動卡片 -->
+                    <div id="maze-impact-card" class="bg-white border border-slate-200 rounded p-3.5 text-xs space-y-2">
+                        <!-- 動態產生受影響貨架與一鍵搶救按鈕 -->
                     </div>
                 </div>
             </div>
@@ -574,17 +578,20 @@
             </div>
         </section>
 
-        <!-- ==================== 模組 F: 災區路況車型分配與補給派車單匯出 ==================== -->
+        <!-- ==================== 模組 F: 救災車隊派車、花東補給走廊路線圖與送達簽收 ==================== -->
         <section id="panel-dispatch" class="tab-panel space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4 no-print">
                 <div>
-                    <div class="text-[11px] tracking-widest text-[#2f7a78] uppercase">Relief Fleet Dispatch</div>
-                    <h2 class="text-xl font-medium text-slate-800 tracking-wide mt-0.5">救災車隊裝載排程與補給出車單匯出</h2>
-                    <p class="text-xs text-slate-500 font-light mt-1">依據花東道路受損狀況選擇適合的救災車輛規格，依 FIFO 與急件優先順序自動計算派車車次，支援匯出 CSV 與列印。</p>
+                    <div class="text-[11px] tracking-widest text-[#2f7a78] uppercase">Relief Fleet Dispatch & Proof of Delivery</div>
+                    <h2 class="text-xl font-medium text-slate-800 tracking-wide mt-0.5">救災車隊派車、花東路線追蹤與抵達簽收</h2>
+                    <p class="text-xs text-slate-500 font-light mt-1">依據花東道路狀況分配救災車次，確認發車後可於右側花東縱谷路線圖追蹤在途車次並執行「抵達簽收送達」。</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="exportDispatchCSV()" class="px-4 py-1.5 rounded bg-[#2f7a78] hover:bg-[#266563] text-white text-xs font-medium transition">
-                        匯出 CSV 補給派車單
+                    <button onclick="dispatchAllReadyTrucks()" class="px-4 py-1.5 rounded bg-[#2f7a78] hover:bg-[#266563] text-white text-xs font-medium transition">
+                        <i class="fa-solid fa-truck-arrow-right mr-1"></i>一鍵全部確認發車
+                    </button>
+                    <button onclick="exportDispatchCSV()" class="px-3.5 py-1.5 rounded border border-[#2f7a78]/40 text-[#2f7a78] hover:bg-[#eef6f5] text-xs font-medium transition">
+                        匯出 CSV 派車與簽收單
                     </button>
                     <button onclick="window.print()" class="px-3.5 py-1.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                         列印出車單
@@ -593,63 +600,106 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- 左側：花東路況車型預設與載重規格設定 -->
-                <div class="lg:col-span-4 bg-[#fafbfc] border border-slate-200/80 rounded-md p-4 space-y-4 no-print">
-                    <div class="space-y-2">
-                        <label class="text-xs font-medium text-slate-700">花東災區路況與派遣車型：</label>
-                        <div class="grid grid-cols-1 gap-1.5">
-                            <button type="button" onclick="applyVehiclePreset(10, '小型四驅越野補給車（山區便道/部落搶通）')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
-                                <div class="text-xs font-medium text-slate-800">小型四驅補給車（限重 10 kg）</div>
-                                <div class="text-[11px] text-slate-400">適合台8線中橫、花東山區部落搶通便道</div>
-                            </button>
-                            <button type="button" onclick="applyVehiclePreset(15, '3.5噸防汛標準貨車（鄉鎮主幹道配送）')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
-                                <div class="text-xs font-medium text-slate-800">3.5噸標準救災貨車（限重 15 kg）</div>
-                                <div class="text-[11px] text-slate-400">適合台9線、台11線受災鄉鎮收容所補給</div>
-                            </button>
-                            <button type="button" onclick="applyVehiclePreset(28, '大型重裝物資車（全線暢通大量重建運補）')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
-                                <div class="text-xs font-medium text-slate-800">大型重裝物資車（限重 28 kg）</div>
-                                <div class="text-[11px] text-slate-400">適合花東縱谷主幹道暢通時大量重建機具運輸</div>
-                            </button>
+                <!-- 左側：花東車型與受援目標站點設定 + 待發車排程卡片 -->
+                <div class="lg:col-span-7 space-y-5">
+                    <!-- 車型與目標站點設定框 -->
+                    <div class="bg-[#fafbfc] border border-slate-200/80 rounded-md p-4 space-y-4 no-print">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="space-y-1.5">
+                                <label class="text-xs font-medium text-slate-700">花東受援目標站點（路線終點）：</label>
+                                <select id="dispatch-dest-select" onchange="updateDispatchDestination(this.value)" class="w-full px-3 py-1.5 rounded bg-white border border-slate-200 text-xs text-slate-800">
+                                    <option value="GF">光復／鳳林前進補給點（台9線中北段）</option>
+                                    <option value="YL" selected>玉里縱谷中繼收容所（台9線南段）</option>
+                                    <option value="TT">台東南區海線轉運站（台9／台11線）</option>
+                                    <option value="MT">秀林／太魯閣山區部落（台8線便道）</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="text-xs font-medium text-slate-700">排車物資資料來源：</label>
+                                <select id="dispatch-source-select" onchange="renderDispatchPlan()" class="w-full px-3 py-1.5 rounded bg-white border border-slate-200 text-xs text-slate-700">
+                                    <option value="auto">自動優先（已出庫集結優先，否則預排全倉物資）</option>
+                                    <option value="shipped_only">僅排程「已完成出庫集結」的物資</option>
+                                    <option value="all_cargos">排程「全部在庫救災物資」（預先排車試算）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-medium text-slate-700">派遣救災車型規格：</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <button type="button" onclick="applyVehiclePreset(10, '小型四驅越野補給車')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
+                                    <div class="text-xs font-medium text-slate-800">小型四驅車 (10kg)</div>
+                                    <div class="text-[10px] text-slate-400">山區便道/部落搶通</div>
+                                </button>
+                                <button type="button" onclick="applyVehiclePreset(15, '3.5噸防汛標準貨車')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
+                                    <div class="text-xs font-medium text-slate-800">3.5噸標準貨車 (15kg)</div>
+                                    <div class="text-[10px] text-slate-400">台9/台11線主幹道</div>
+                                </button>
+                                <button type="button" onclick="applyVehiclePreset(28, '大型重裝物資車')" class="text-left px-3 py-2 rounded bg-white border border-slate-200 hover:border-[#2f7a78] transition">
+                                    <div class="text-xs font-medium text-slate-800">大型重裝車 (28kg)</div>
+                                    <div class="text-[10px] text-slate-400">縱谷暢通大量運補</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1 pt-1">
+                            <div class="flex justify-between items-center">
+                                <label for="dispatch-capacity-slider" class="text-xs text-slate-600">單車最大安全載重微調：</label>
+                                <span id="dispatch-capacity-text" class="px-2 py-0.5 rounded bg-[#eef6f5] text-[#2f7a78] font-medium text-xs">15 kg</span>
+                            </div>
+                            <input type="range" id="dispatch-capacity-slider" min="5" max="40" value="15" oninput="renderDispatchPlan()" class="w-full accent-[#2f7a78] cursor-pointer">
                         </div>
                     </div>
 
-                    <div class="space-y-2 pt-2 border-t border-slate-200">
-                        <div class="flex justify-between items-center">
-                            <label for="dispatch-capacity-slider" class="text-xs font-medium text-slate-700">自訂單車最大安全載重：</label>
-                            <span id="dispatch-capacity-text" class="px-2 py-0.5 rounded bg-[#eef6f5] text-[#2f7a78] font-medium text-xs">15 kg</span>
+                    <!-- 待發車排程列表 -->
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-medium text-slate-800">待發車裝載排程明細</h3>
+                                <p id="dispatch-vehicle-note" class="text-xs text-slate-400 mt-0.5">目前車型：3.5噸防汛標準貨車</p>
+                            </div>
+                            <span id="dispatch-summary-badge" class="px-3 py-1 rounded-full bg-[#eef6f5] text-[#2f7a78] border border-[#2f7a78]/25 text-xs font-medium">
+                                待發車 0 輛 • 總重 0 kg
+                            </span>
                         </div>
-                        <input type="range" id="dispatch-capacity-slider" min="5" max="40" value="15" oninput="renderDispatchPlan()" class="w-full accent-[#2f7a78] cursor-pointer">
-                        <div class="flex justify-between text-[11px] text-slate-400">
-                            <span>5 kg</span>
-                            <span>20 kg</span>
-                            <span>40 kg</span>
-                        </div>
-                    </div>
 
-                    <div class="space-y-1.5 pt-2 border-t border-slate-200">
-                        <label class="text-xs font-medium text-slate-700">排車物資資料來源：</label>
-                        <select id="dispatch-source-select" onchange="renderDispatchPlan()" class="w-full px-3 py-1.5 rounded bg-white border border-slate-200 text-xs text-slate-700">
-                            <option value="auto">自動優先（已出庫集結優先，否則預排全倉物資）</option>
-                            <option value="shipped_only">僅排程「已完成出庫集結」的物資</option>
-                            <option value="all_cargos">排程「全部在庫救災物資」（預先排車試算）</option>
-                        </select>
+                        <div id="dispatch-trucks-list" class="space-y-3">
+                            <!-- 動態生成每台待發車卡片（含「確認發車送出」按鈕） -->
+                        </div>
                     </div>
                 </div>
 
-                <!-- 右側：派車明細卡片 -->
-                <div class="lg:col-span-8 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-sm font-medium text-slate-800">救災車隊裝載明細表</h3>
-                            <p id="dispatch-vehicle-note" class="text-xs text-slate-400 mt-0.5">目前派遣規格：3.5噸防汛標準貨車（鄉鎮主幹道配送）</p>
+                <!-- 右側：花東救災補給走廊視覺路線圖 ＋ 已發車在途與簽收紀錄 -->
+                <div class="lg:col-span-5 space-y-5">
+                    <!-- 花東補給走廊 SVG 拓撲路線圖 -->
+                    <div class="bg-[#fafbfc] border border-slate-200/80 rounded-md p-4 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                            <div>
+                                <h3 class="text-sm font-medium text-slate-800">花東救災補給走廊路線確認圖</h3>
+                                <p class="text-[11px] text-slate-400">台9線縱谷走廊 • 發車動態與收容所簽收狀態</p>
+                            </div>
+                            <span id="corridor-status-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">
+                                待命整備中
+                            </span>
                         </div>
-                        <span id="dispatch-summary-badge" class="px-3 py-1 rounded-full bg-[#eef6f5] text-[#2f7a78] border border-[#2f7a78]/25 text-xs font-medium">
-                            共需 0 輛車次 • 總重 0 kg
-                        </span>
+
+                        <!-- 輕量 SVG 拓撲地圖 -->
+                        <div id="east-tw-corridor-map" class="bg-white border border-slate-200/80 rounded p-3">
+                            <!-- 動態繪製花東路線節點與車輛狀態 -->
+                        </div>
                     </div>
 
-                    <div id="dispatch-trucks-list" class="space-y-3">
-                        <!-- 動態生成每台救災車裝載明細 -->
+                    <!-- 已發車追蹤與抵達簽收清單 -->
+                    <div class="bg-[#fafbfc] border border-slate-200/80 rounded-md p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-medium text-slate-800">出車追蹤與送達簽收紀錄</h3>
+                            <button onclick="clearActiveDispatches()" class="text-[11px] text-slate-400 hover:text-rose-600 underline no-print">
+                                清除出車紀錄
+                            </button>
+                        </div>
+                        <div id="active-dispatches-list" class="space-y-2.5">
+                            <!-- 動態生成在途車次（含「抵達簽收送達」按鈕）與已送達紀錄 -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -669,11 +719,18 @@
     <!-- 完整東部防災物流邏輯與持久化引擎 -->
     <script>
         // ==================== 常數與持久化儲存設定 ====================
-        const STORAGE_KEY = 'east_tw_disaster_wms_v1';
+        const STORAGE_KEY = 'east_tw_disaster_wms_v2';
         const COLS = 5;
         const MAX_LAYERS = 3;
         const MAX_CAPACITY = COLS * MAX_LAYERS; // 15 件
         const COL_NAMES = ['A', 'B', 'C', 'D', 'E'];
+
+        const DEST_STATIONS = {
+            MT: { code: 'MT', name: '秀林／太魯閣山區前進點', route: '台8線山區便道', km: '北段山區 24 km' },
+            GF: { code: 'GF', name: '光復／鳳林前進補給點', route: '台9線縱谷中北段', km: '南下 48 km' },
+            YL: { code: 'YL', name: '玉里縱谷中繼收容所', route: '台9線縱谷南段', km: '南下 92 km' },
+            TT: { code: 'TT', name: '台東南區海線轉運站', route: '台9／台11線南段', km: '南下 168 km' }
+        };
 
         function getDefaultState() {
             return {
@@ -681,8 +738,10 @@
                 activeTab: 'inbound',
                 nextCargoId: 6,
                 nextFifoSeq: 6,
-                vehicleNote: '3.5噸防汛標準貨車（鄉鎮主幹道配送）',
+                nextDispatchSeq: 1,
+                vehicleNote: '3.5噸防汛標準貨車',
                 vehicleCapacity: 15,
+                dispatchDest: 'YL',
                 cargos: [
                     { id: 1, name: '移動式抽水機組 #HL-01', weight: 9, urgent: true, fifoSeq: 1 },
                     { id: 2, name: '緊急飲用水與乾糧箱 #HL-02', weight: 7, urgent: true, fifoSeq: 2 },
@@ -697,7 +756,8 @@
                     [],        // 1D
                     [5, 4]     // 1E
                 ],
-                shippedList: [],
+                shippedList: [], // 已出庫集結、等待裝車發車的物資
+                dispatchedRecords: [], // 已發車車次紀錄：{ dispatchId, vehicle, destCode, destName, route, items, totalWeight, status: 'in_transit'|'delivered', departedAt, deliveredAt }
                 totalMoves: 0,
                 outboundLogs: [],
                 priorityZones: ['HL-N-1F', 'YL-MID'],
@@ -792,7 +852,7 @@
         function confirmResetAllData() {
             openConfirmModal(
                 '重置花東救災倉儲資料？',
-                '這將清除目前所有自訂救災物資、防汛貨架配置與出庫紀錄，並還原為花東轉運站初始範例資料。',
+                '這將清除目前所有自訂救災物資、防汛貨架配置、出庫與派車簽收紀錄，並還原為花東轉運站初始範例資料。',
                 () => {
                     appState = getDefaultState();
                     selectedCargoForShelf = null;
@@ -857,7 +917,7 @@
                 { id: 'inbound', label: '救災物資建檔' },
                 { id: 'shelf', label: '防汛貨架上架' },
                 { id: 'outbound', label: '急件優先出庫' },
-                { id: 'dispatch', label: '救災車隊派車' }
+                { id: 'dispatch', label: '救災車隊派車與送達' }
             ],
             typhoon: [
                 { id: 'safety-zone', targetPanel: 'safety', label: '1. 災區站點巡檢' },
@@ -866,7 +926,7 @@
                 { id: 'picking', targetPanel: 'picking', label: '4. 緊急移倉避難' },
                 { id: 'safety-maze', targetPanel: 'safety', label: '5. 倉內積水避障' },
                 { id: 'outbound', targetPanel: 'outbound', label: '6. 急件優先出庫' },
-                { id: 'dispatch', targetPanel: 'dispatch', label: '7. 救災車隊派車' }
+                { id: 'dispatch', targetPanel: 'dispatch', label: '7. 救災車隊派車與送達' }
             ]
         };
 
@@ -1030,15 +1090,16 @@
             const totalCargo = appState.cargos.length;
             const urgentCount = appState.cargos.filter(c => c.urgent).length;
             const shelvedCount = getTotalShelvedCount();
+            const deliveredCount = (appState.dispatchedRecords || [])
+                .filter(d => d.status === 'delivered')
+                .reduce((sum, d) => sum + d.items.length, 0);
 
             document.getElementById('kpi-total-cargo').textContent = totalCargo;
             document.getElementById('kpi-urgent-cargo').textContent = urgentCount;
             document.getElementById('kpi-shelf-used').textContent = shelvedCount;
             document.getElementById('kpi-shipped-count').textContent = appState.shippedList.length;
             document.getElementById('kpi-move-count').textContent = appState.totalMoves;
-
-            const trucks = computeTruckAllocation();
-            document.getElementById('kpi-truck-count').textContent = trucks.length;
+            document.getElementById('kpi-delivered-count').textContent = deliveredCount;
         }
 
         // ==================== 模組 A: 救災物資入庫建檔與整理 ====================
@@ -1622,7 +1683,7 @@
                     warnBox.innerHTML = `
                         <div class="font-medium text-rose-700">低窪積水波及預警</div>
                         <div class="font-light">地面積水封鎖區已鄰近 <b>${riskCols.map(n => '1' + n).join('、')}</b> 貨架第 1 層，建議立即啟動緊急移倉至 2F 乾燥避難區。</div>
-                        <button onclick="goEmergencyEvacuate()" class="w-full py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium text-xs transition">
+                        <button onclick="goEmergencyEvacuate(${COL_NAMES.indexOf(riskCols[0])})" class="w-full py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium text-xs transition">
                             前往「緊急移倉避難」 →
                         </button>
                     `;
@@ -1636,11 +1697,18 @@
             }
         }
 
-        function goEmergencyEvacuate() {
+        function goEmergencyEvacuate(colIdx) {
             appState.workMode = 'typhoon';
             appState.activeTab = 'picking';
             saveState();
             renderAllPanels();
+            if (typeof colIdx === 'number' && colIdx >= 0) {
+                const sel = document.getElementById('picking-source-col');
+                if (sel) {
+                    sel.value = String(colIdx);
+                    computeImmediatePickingPlan();
+                }
+            }
         }
 
         function isColumnNearFlood(colIdx) {
@@ -1712,8 +1780,15 @@
             }
             const key = `${r},${c}`;
             const set = new Set(appState.mazeObstacles);
-            if (set.has(key)) set.delete(key);
-            else set.add(key);
+            if (set.has(key)) {
+                set.delete(key);
+                showToast(`已解除座標 (${r + 1},${c + 1}) 積水封鎖`, 'info');
+            } else {
+                set.add(key);
+                if ((r === 0 || r === 1) && c < COLS) {
+                    showToast(`警告：積水封鎖已逼近 1${COL_NAMES[c]} 低窪貨架！`, 'warn');
+                }
+            }
             appState.mazeObstacles = Array.from(set);
             saveState();
             renderSafetyMaze();
@@ -1805,6 +1880,49 @@
                 }
             }
             container.innerHTML = html;
+
+            // 更新即時災情影響分析卡片
+            const impactCard = document.getElementById('maze-impact-card');
+            if (impactCard) {
+                const threatened = [];
+                for (let c = 0; c < COLS; c++) {
+                    if (isColumnNearFlood(c)) {
+                        const stack = appState.shelves[c];
+                        const itemNames = stack.map(id => {
+                            const it = getCargoById(id);
+                            return it ? `#${it.id} ${it.name}` : '';
+                        }).filter(Boolean);
+                        threatened.push({ colIdx: c, label: `1${COL_NAMES[c]}`, items: itemNames });
+                    }
+                }
+
+                if (pathSet.size === 0) {
+                    impactCard.className = 'bg-rose-50 border border-rose-300 rounded p-3.5 text-xs text-rose-900 space-y-2';
+                    impactCard.innerHTML = `
+                        <div class="font-medium text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>通道完全受阻！</div>
+                        <div>積水已切斷集結口至裝車碼頭動線，請點擊藍色積水格模擬排水，或優先調度「移動式抽水機組」排除積水。</div>
+                    `;
+                } else if (threatened.length > 0) {
+                    const firstThreat = threatened[0];
+                    const details = threatened.map(t => `<b>${t.label} 貨架</b>（${t.items.length > 0 ? t.items.join('、') : '目前空架'}）`).join('；');
+                    impactCard.className = 'bg-rose-50/70 border border-rose-200 rounded p-3.5 text-xs text-rose-900 space-y-2';
+                    impactCard.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-medium text-rose-700"><i class="fa-solid fa-water mr-1"></i>積水封鎖波及貨架預警（目前封鎖 ${obsSet.size} 格）</span>
+                            <button onclick="goEmergencyEvacuate(${firstThreat.colIdx})" class="px-3 py-1 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium text-[11px] transition">
+                                立即搶救 ${firstThreat.label} 貨架物資 →
+                            </button>
+                        </div>
+                        <div class="text-slate-700 font-light">受低窪積水威脅區位：${details}。</div>
+                    `;
+                } else {
+                    impactCard.className = 'bg-white border border-slate-200 rounded p-3.5 text-xs text-slate-600 flex items-center justify-between';
+                    impactCard.innerHTML = `
+                        <span>目前積水封鎖共 <b>${obsSet.size}</b> 格，動線暢通且未波及 1A~1E 低窪貨架。</span>
+                        <span class="text-[#2f7a78] font-medium">防汛安全</span>
+                    `;
+                }
+            }
         }
 
         // ==================== 模組 E: 救災急件優先揀貨出庫與總搬運次數 ====================
@@ -1984,7 +2102,7 @@
             }
         }
 
-        // ==================== 模組 F: 救災車隊裝載排程與 CSV 匯出 ====================
+        // ==================== 模組 F: 救災車隊派車、花東路線圖與抵達簽收 ====================
         function applyVehiclePreset(cap, note) {
             appState.vehicleCapacity = cap;
             appState.vehicleNote = note;
@@ -1993,6 +2111,12 @@
             saveState();
             renderDispatchPlan();
             showToast(`已切換派車規格：${note}`, 'info');
+        }
+
+        function updateDispatchDestination(destCode) {
+            appState.dispatchDest = destCode;
+            saveState();
+            renderCorridorMap();
         }
 
         function getDispatchCargoList() {
@@ -2042,53 +2166,209 @@
             return trucks;
         }
 
-        function renderDispatchPlan() {
-            const slider = document.getElementById('dispatch-capacity-slider');
-            const maxCap = slider ? (parseInt(slider.value, 10) || 15) : 15;
-            appState.vehicleCapacity = maxCap;
-            const capText = document.getElementById('dispatch-capacity-text');
-            if (capText) capText.textContent = `${maxCap} kg`;
-
-            const noteEl = document.getElementById('dispatch-vehicle-note');
-            if (noteEl) noteEl.textContent = `目前派遣規格：${appState.vehicleNote || '3.5噸防汛標準貨車（鄉鎮主幹道配送）'}`;
-
+        function confirmDispatchTruck(truckIndex) {
             const trucks = computeTruckAllocation();
-            const totalWeight = trucks.reduce((s, t) => s + t.totalWeight, 0);
+            const targetTruck = trucks[truckIndex];
+            if (!targetTruck || targetTruck.items.length === 0) return;
 
-            const summaryBadge = document.getElementById('dispatch-summary-badge');
-            if (summaryBadge) {
-                summaryBadge.textContent = `共需 ${trucks.length} 輛救災車次 • 總物資重 ${totalWeight} kg`;
+            const destCode = appState.dispatchDest || 'YL';
+            const destInfo = DEST_STATIONS[destCode] || DEST_STATIONS.YL;
+            const nowStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            const sentIds = new Set(targetTruck.items.map(i => i.id));
+            // 從待發車集結清單與在庫清單移除已上車送出之物資
+            appState.shippedList = appState.shippedList.filter(i => !sentIds.has(i.id));
+            appState.cargos = appState.cargos.filter(c => !sentIds.has(c.id));
+            for (let c = 0; c < COLS; c++) {
+                appState.shelves[c] = appState.shelves[c].filter(cid => !sentIds.has(cid));
+            }
+            appState.emergencyBufferStack = (appState.emergencyBufferStack || []).filter(cid => !sentIds.has(cid));
+            appState.emergencySafeStack = (appState.emergencySafeStack || []).filter(cid => !sentIds.has(cid));
+
+            const dispatchNo = `TW-${String(appState.nextDispatchSeq++).padStart(2, '0')}`;
+            if (!Array.isArray(appState.dispatchedRecords)) appState.dispatchedRecords = [];
+            appState.dispatchedRecords.unshift({
+                dispatchId: dispatchNo,
+                vehicle: appState.vehicleNote || '3.5噸防汛標準貨車',
+                destCode: destInfo.code,
+                destName: destInfo.name,
+                route: destInfo.route,
+                items: targetTruck.items,
+                totalWeight: targetTruck.totalWeight,
+                status: 'in_transit',
+                departedAt: nowStr,
+                deliveredAt: null
+            });
+
+            saveState();
+            renderDispatchPlan();
+            showToast(`車次 ${dispatchNo} 已確認發車！正前往「${destInfo.name}」`, 'success');
+        }
+
+        function dispatchAllReadyTrucks() {
+            const trucks = computeTruckAllocation();
+            if (trucks.length === 0) {
+                showToast('目前無待發車的排程車次', 'info');
+                return;
+            }
+            while (computeTruckAllocation().length > 0) {
+                confirmDispatchTruck(0);
+            }
+        }
+
+        function confirmTruckDelivered(dispatchId) {
+            const rec = (appState.dispatchedRecords || []).find(d => d.dispatchId === dispatchId);
+            if (!rec || rec.status === 'delivered') return;
+            rec.status = 'delivered';
+            rec.deliveredAt = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            saveState();
+            renderDispatchPlan();
+            showToast(`✅ 車次 ${dispatchId} 已完成「${rec.destName}」抵達簽收送達！`, 'success');
+        }
+
+        function clearActiveDispatches() {
+            appState.dispatchedRecords = [];
+            saveState();
+            renderDispatchPlan();
+            showToast('已清除歷史出車與簽收紀錄', 'info');
+        }
+
+        function renderCorridorMap() {
+            const mapBox = document.getElementById('east-tw-corridor-map');
+            const statusPill = document.getElementById('corridor-status-pill');
+            if (!mapBox) return;
+
+            const records = appState.dispatchedRecords || [];
+            const inTransitList = records.filter(r => r.status === 'in_transit');
+            const deliveredList = records.filter(r => r.status === 'delivered');
+            const selectedDest = appState.dispatchDest || 'YL';
+
+            if (statusPill) {
+                if (inTransitList.length > 0) {
+                    statusPill.className = 'px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-medium';
+                    statusPill.textContent = `${inTransitList.length} 輛車次配送行駛中`;
+                } else if (deliveredList.length > 0) {
+                    statusPill.className = 'px-2.5 py-0.5 rounded-full bg-[#eef6f5] text-[#2f7a78] border border-[#2f7a78]/30 text-[11px] font-medium';
+                    statusPill.textContent = `已累計送達 ${deliveredList.length} 車次`;
+                } else {
+                    statusPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]';
+                    statusPill.textContent = '轉運站整備待命中';
+                }
             }
 
-            const container = document.getElementById('dispatch-trucks-list');
-            if (!container) return;
+            // 檢查各站點是否有車在途或已送達
+            const getNodeState = (code) => {
+                const hasTransit = inTransitList.some(r => r.destCode === code);
+                const hasDelivered = deliveredList.some(r => r.destCode === code);
+                const isTarget = selectedDest === code;
+                if (hasTransit) return 'transit';
+                if (hasDelivered) return 'delivered';
+                if (isTarget) return 'target';
+                return 'idle';
+            };
 
-            if (trucks.length === 0) {
-                container.innerHTML = '<div class="bg-[#fafbfc] border border-slate-200 rounded-md p-8 text-center text-xs text-slate-400">目前無可排程的救災物資資料</div>';
+            const stations = [
+                { code: 'MT', title: '秀林／太魯閣山區前進點', sub: '台8線山區便道 (支線)', isBranch: true },
+                { code: 'START', title: '花蓮北區轉運站（發車總倉）', sub: '台9線 0 km • 物資集結出庫起點', isStart: true },
+                { code: 'GF', title: '光復／鳳林前進補給點', sub: '台9線縱谷中北段 (48 km)' },
+                { code: 'YL', title: '玉里縱谷中繼收容所', sub: '台9線縱谷南段 (92 km)' },
+                { code: 'TT', title: '台東南區海線轉運站', sub: '台9／台11線南段 (168 km)' }
+            ];
+
+            mapBox.innerHTML = `
+                <div class="relative py-2 px-1 space-y-3">
+                    ${stations.map((st, idx) => {
+                        if (st.isStart) {
+                            return `
+                                <div class="flex items-center gap-3">
+                                    <div class="w-7 h-7 rounded-full bg-[#25434c] text-white flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                                        <i class="fa-solid fa-warehouse text-[11px]"></i>
+                                    </div>
+                                    <div class="flex-1 bg-[#fafbfc] border border-slate-200 rounded px-3 py-2 flex items-center justify-between">
+                                        <div>
+                                            <div class="text-xs font-medium text-slate-800">${st.title}</div>
+                                            <div class="text-[10px] text-slate-400">${st.sub}</div>
+                                        </div>
+                                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-200/70 text-slate-700">發車起點</span>
+                                    </div>
+                                </div>
+                            `;
+                        }
+
+                        const state = getNodeState(st.code);
+                        const transitCars = inTransitList.filter(r => r.destCode === st.code);
+                        const deliveredCars = deliveredList.filter(r => r.destCode === st.code);
+
+                        let dotCls = 'bg-slate-200 text-slate-500';
+                        let cardCls = 'bg-white border-slate-200/80';
+                        let badgeHtml = '<span class="text-[10px] text-slate-400">待配送</span>';
+
+                        if (state === 'transit') {
+                            dotCls = 'bg-amber-500 text-white animate-pulse';
+                            cardCls = 'bg-amber-50/60 border-amber-300';
+                            badgeHtml = `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-white font-medium"><i class="fa-solid fa-truck-fast mr-1"></i>${transitCars.map(c => c.dispatchId).join(',')} 行駛中</span>`;
+                        } else if (state === 'delivered') {
+                            dotCls = 'bg-[#2f7a78] text-white';
+                            cardCls = 'bg-[#eef6f5]/80 border-[#2f7a78]/40';
+                            badgeHtml = `<span class="text-[10px] px-2 py-0.5 rounded bg-[#2f7a78] text-white font-medium"><i class="fa-solid fa-circle-check mr-1"></i>已簽收送達 (${deliveredCars.length}車)</span>`;
+                        } else if (state === 'target') {
+                            dotCls = 'bg-white border-2 border-[#2f7a78] text-[#2f7a78]';
+                            cardCls = 'bg-white border-[#2f7a78]/50';
+                            badgeHtml = '<span class="text-[10px] px-2 py-0.5 rounded bg-[#eef6f5] text-[#2f7a78]">目前選定終點</span>';
+                        }
+
+                        return `
+                            <div class="relative flex items-center gap-3 ${st.isBranch ? 'pl-4' : ''}">
+                                <div class="w-7 h-7 rounded-full ${dotCls} flex items-center justify-center text-xs shrink-0">
+                                    ${state === 'delivered' ? '<i class="fa-solid fa-check text-[11px]"></i>' : (state === 'transit' ? '<i class="fa-solid fa-truck text-[10px]"></i>' : '<i class="fa-solid fa-location-dot text-[11px]"></i>')}
+                                </div>
+                                <div class="flex-1 border ${cardCls} rounded px-3 py-2 flex items-center justify-between gap-2 transition">
+                                    <div>
+                                        <div class="text-xs font-medium text-slate-800">${st.title}</div>
+                                        <div class="text-[10px] text-slate-400">${st.sub}</div>
+                                    </div>
+                                    <div class="shrink-0">${badgeHtml}</div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderActiveDispatchesList() {
+            const listEl = document.getElementById('active-dispatches-list');
+            if (!listEl) return;
+
+            const records = appState.dispatchedRecords || [];
+            if (records.length === 0) {
+                listEl.innerHTML = '<div class="bg-white border border-slate-200/80 rounded p-5 text-center text-xs text-slate-400 font-light">尚未發出任何救災車次；請於左側點擊「確認發車送出」啟動路線追蹤。</div>';
                 return;
             }
 
-            container.innerHTML = trucks.map((t, idx) => {
-                const pct = Math.min(100, Math.round((t.totalWeight / maxCap) * 100));
-                const hasUrgent = t.items.some(i => i.urgent);
+            listEl.innerHTML = records.map(rec => {
+                const isDelivered = rec.status === 'delivered';
                 return `
-                    <div class="bg-white border ${t.overweight ? 'border-rose-300' : 'border-slate-200'} rounded-md p-4 space-y-3">
+                    <div class="bg-white border ${isDelivered ? 'border-[#2f7a78]/35' : 'border-amber-300'} rounded p-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
-                                <span class="text-sm font-medium text-slate-800">救災第 ${idx + 1} 車次</span>
-                                ${hasUrgent ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px]">含急件優先發車</span>' : ''}
+                                <span class="text-xs font-medium text-slate-800">${rec.dispatchId} • ${rec.destName}</span>
                             </div>
-                            <span class="text-xs ${t.overweight ? 'text-rose-600 font-medium' : 'text-[#2f7a78]'}">
-                                裝載重量：${t.totalWeight} / ${maxCap} kg (${pct}%) ${t.overweight ? '⚠️ 超過山區單車限重' : ''}
-                            </span>
+                            ${isDelivered
+                                ? `<span class="px-2.5 py-0.5 rounded bg-[#eef6f5] text-[#2f7a78] text-[11px] font-medium"><i class="fa-solid fa-check-double mr-1"></i>已送達簽收 (${rec.deliveredAt})</span>`
+                                : `<button onclick="confirmTruckDelivered('${rec.dispatchId}')" class="px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-medium transition shadow-2xs">
+                                    <i class="fa-solid fa-signature mr-1"></i>收容所抵達簽收
+                                   </button>`
+                            }
                         </div>
-                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div style="width: ${pct}%" class="h-full ${t.overweight ? 'bg-rose-600' : 'bg-[#2f7a78]'}"></div>
+                        <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1">
+                            <span>${rec.vehicle} • ${rec.route}</span>
+                            <span>發車時間：${rec.departedAt}</span>
                         </div>
-                        <div class="flex flex-wrap gap-2">
-                            ${t.items.map(item => `
-                                <span class="px-2.5 py-1 rounded border text-xs ${item.urgent ? 'bg-rose-50/70 border-rose-200 text-rose-800' : 'bg-[#fafbfc] border-slate-200 text-slate-700'}">
-                                    #${item.id} ${item.name} • <b>${item.weight}kg</b> ${item.urgent ? '🔥' : ''}
+                        <div class="flex flex-wrap gap-1.5 pt-0.5">
+                            ${rec.items.map(it => `
+                                <span class="px-2 py-0.5 rounded bg-[#fafbfc] border border-slate-200 text-[11px] text-slate-700">
+                                    #${it.id} ${it.name} (${it.weight}kg)
                                 </span>
                             `).join('')}
                         </div>
@@ -2097,22 +2377,106 @@
             }).join('');
         }
 
-        function exportDispatchCSV() {
+        function renderDispatchPlan() {
+            const slider = document.getElementById('dispatch-capacity-slider');
+            const maxCap = slider ? (parseInt(slider.value, 10) || 15) : 15;
+            appState.vehicleCapacity = maxCap;
+            const capText = document.getElementById('dispatch-capacity-text');
+            if (capText) capText.textContent = `${maxCap} kg`;
+
+            const destSel = document.getElementById('dispatch-dest-select');
+            if (destSel && appState.dispatchDest) destSel.value = appState.dispatchDest;
+
+            const noteEl = document.getElementById('dispatch-vehicle-note');
+            if (noteEl) noteEl.textContent = `目前車型：${appState.vehicleNote || '3.5噸防汛標準貨車'}`;
+
             const trucks = computeTruckAllocation();
-            if (trucks.length === 0) {
-                showToast('目前無救災派車資料可匯出', 'warn');
+            const totalWeight = trucks.reduce((s, t) => s + t.totalWeight, 0);
+
+            const summaryBadge = document.getElementById('dispatch-summary-badge');
+            if (summaryBadge) {
+                summaryBadge.textContent = `待發車 ${trucks.length} 輛 • 總重 ${totalWeight} kg`;
+            }
+
+            const container = document.getElementById('dispatch-trucks-list');
+            if (container) {
+                if (trucks.length === 0) {
+                    container.innerHTML = '<div class="bg-[#fafbfc] border border-slate-200 rounded-md p-6 text-center text-xs text-slate-400 font-light">目前無待發車的排程物資（所有物資皆已派車送出或尚未入庫）</div>';
+                } else {
+                    container.innerHTML = trucks.map((t, idx) => {
+                        const pct = Math.min(100, Math.round((t.totalWeight / maxCap) * 100));
+                        const hasUrgent = t.items.some(i => i.urgent);
+                        return `
+                            <div class="bg-white border ${t.overweight ? 'border-rose-300' : 'border-slate-200'} rounded-md p-4 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm font-medium text-slate-800">待發第 ${idx + 1} 車次</span>
+                                        ${hasUrgent ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px]">含急件優先</span>' : ''}
+                                        <span class="text-xs ${t.overweight ? 'text-rose-600 font-medium' : 'text-slate-500'}">
+                                            (${t.totalWeight}/${maxCap}kg, ${pct}%)
+                                        </span>
+                                    </div>
+                                    <button onclick="confirmDispatchTruck(${idx})" class="px-3.5 py-1.5 rounded bg-[#2f7a78] hover:bg-[#266563] text-white text-xs font-medium transition no-print">
+                                        <i class="fa-solid fa-paper-plane mr-1"></i>確認發車送出
+                                    </button>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div style="width: ${pct}%" class="h-full ${t.overweight ? 'bg-rose-600' : 'bg-[#2f7a78]'}"></div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    ${t.items.map(item => `
+                                        <span class="px-2.5 py-1 rounded border text-xs ${item.urgent ? 'bg-rose-50/70 border-rose-200 text-rose-800' : 'bg-[#fafbfc] border-slate-200 text-slate-700'}">
+                                            #${item.id} ${item.name} • <b>${item.weight}kg</b> ${item.urgent ? '🔥' : ''}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            renderCorridorMap();
+            renderActiveDispatchesList();
+        }
+
+        function exportDispatchCSV() {
+            const records = appState.dispatchedRecords || [];
+            const pendingTrucks = computeTruckAllocation();
+            if (records.length === 0 && pendingTrucks.length === 0) {
+                showToast('目前無救災派車或簽收資料可匯出', 'warn');
                 return;
             }
-            const rows = [['車次', '派遣車型規格', '物資編號', '物資名稱/受援單號', '重量(kg)', '配送優先級']];
-            trucks.forEach((t, idx) => {
+            const rows = [['車次編號', '配送狀態', '目標受援站點', '行駛路線', '派遣車型', '物資編號', '物資名稱', '重量(kg)', '發車時間', '簽收送達時間']];
+            records.forEach(rec => {
+                rec.items.forEach(item => {
+                    rows.push([
+                        rec.dispatchId,
+                        rec.status === 'delivered' ? '已簽收送達' : '配送行駛中',
+                        `"${rec.destName}"`,
+                        `"${rec.route}"`,
+                        `"${rec.vehicle}"`,
+                        `#${item.id}`,
+                        `"${item.name.replace(/"/g, '""')}"`,
+                        item.weight,
+                        rec.departedAt || '',
+                        rec.deliveredAt || '尚未簽收'
+                    ]);
+                });
+            });
+            pendingTrucks.forEach((t, idx) => {
                 t.items.forEach(item => {
                     rows.push([
-                        `救災第${idx + 1}車`,
+                        `待發第${idx + 1}車`,
+                        '待發車整備',
+                        `"${(DEST_STATIONS[appState.dispatchDest || 'YL']?.name || '')}"`,
+                        `"${(DEST_STATIONS[appState.dispatchDest || 'YL']?.route || '')}"`,
                         `"${(appState.vehicleNote || '').replace(/"/g, '""')}"`,
                         `#${item.id}`,
                         `"${item.name.replace(/"/g, '""')}"`,
                         item.weight,
-                        item.urgent ? '救災急件' : '重建一般件'
+                        '-',
+                        '-'
                     ]);
                 });
             });
@@ -2121,10 +2485,10 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `EastTW_Disaster_Dispatch_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `EastTW_Disaster_Delivery_Report_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('已匯出花東救災補給派車單 (CSV)', 'success');
+            showToast('已匯出花東救災派車與送達簽收單 (CSV)', 'success');
         }
 
         // ==================== 初始化 ====================
