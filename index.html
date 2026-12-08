@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>智慧倉儲演算法視覺化與出貨模擬系統</title>
+    <title>東部韌性物流 • 颱風災區補給調度系統 (WMS)</title>
     <!-- 載入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 載入 Font Awesome 圖示庫 -->
@@ -13,10 +13,9 @@
     <style>
         body {
             font-family: 'Inter', 'Noto Sans TC', sans-serif;
-            background-color: #020617;
-            color: #f8fafc;
+            background-color: #f8fafc;
+            color: #0f172a;
         }
-        /* 隱藏預設卷軸但保留捲動功能 */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -24,1715 +23,389 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
-        /* 步驟切換動畫 */
-        .step-panel {
+        .tab-panel {
             display: none;
-            animation: fadeIn 0.25s ease-out;
+            animation: fadeIn 0.2s ease-out;
         }
-        .step-panel.active {
+        .tab-panel.active {
             display: block;
         }
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
+            from { opacity: 0; transform: translateY(4px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        /* 樹狀節點連線效果 */
-        .tree-node {
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        @keyframes pulseAlert {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
         }
-        .tree-node.visiting {
-            transform: scale(1.12);
-            box-shadow: 0 0 20px rgba(34, 211, 238, 0.75);
+        .alert-pulse {
+            animation: pulseAlert 2s infinite;
         }
-        /* 排序長條圖過渡 */
-        .sort-bar {
-            transition: height 0.3s ease, background-color 0.25s ease, transform 0.25s ease;
-        }
-        /* 迷宮格子過渡 */
-        .maze-cell {
-            transition: background-color 0.15s ease, transform 0.1s ease;
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: #ffffff; }
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-cyan-500 selection:text-slate-950">
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
 
-    <!-- 全域訊息提示框 (取代 alert) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+    <!-- 全域提示訊息容器 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm no-print"></div>
 
-    <!-- 頂部導覽列與進度條 -->
-    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
-        <div class="max-w-7xl mx-auto px-4 py-3 sm:py-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+    <!-- 確認對話框 Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-amber-600">
+                <i class="fa-solid fa-circle-exclamation text-2xl"></i>
+                <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900">確認操作</h3>
+            </div>
+            <p id="confirm-desc" class="text-sm text-slate-600 leading-relaxed">確定要執行此操作嗎？</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">取消</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-sm">確定執行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隱藏的 JSON 匯入檔案選擇器 -->
+    <input type="file" id="json-import-input" accept=".json" class="hidden" onchange="handleImportJSON(event)">
+
+    <!-- 颱風豪雨紅色警報橫幅（應變模式下自動顯示） -->
+    <div id="typhoon-alert-banner" class="hidden bg-rose-600 text-white px-4 py-2 text-xs font-bold no-print">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-white text-rose-700 font-black text-[11px]">陸上颱風 / 豪雨特報</span>
+                <span>花蓮北區轉運站 1F 低窪區啟動防汛警戒！請優先執行高風險區巡檢、將低層物資移往 2F 乾燥安全避難區，並依避障動線加速救災急件出庫。</span>
+            </div>
+            <button onclick="switchWorkMode('normal')" class="underline hover:text-rose-100 text-[11px]">解除警報（返回常態補給）</button>
+        </div>
+    </div>
+
+    <!-- 頂部防災物流導覽列 -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:py-3.5 space-y-3">
+            <!-- 第一排：品牌識別、防災狀態切換與資料備份操作 -->
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-md">
-                        <i class="fa-solid fa-warehouse"></i>
+                    <div id="brand-icon-box" class="w-10 h-10 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-lg shadow-sm transition-colors">
+                        <i class="fa-solid fa-truck-medical"></i>
                     </div>
                     <div>
-                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">智慧倉儲演算法與出貨模擬 GUI</h1>
-                        <p class="text-xs text-slate-400">一頁式 Step-by-Step 流程 • 1×5×3 堆疊 • 急件優先 + FIFO • 總搬運次數累計</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">東部韌性物流 • 颱風災區補給調度系統</h1>
+                            <span id="autosave-indicator" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <i class="fa-solid fa-cloud-check mr-1"></i>已自動存檔
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500">花東區域轉運站 • 1×5×3 防汛墊高貨架 • 急件優先 + FIFO 救災派車</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 self-start sm:self-auto">
-                    <span id="step-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                        目前進度：步驟 1 / 7
-                    </span>
+
+                <!-- 右側控制區：常態 vs 颱風應變模式 + 一鍵模擬警報 + 備份/重置 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- 營運狀態切換器 -->
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+                        <button onclick="switchWorkMode('normal')" id="mode-btn-normal" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-teal-700 shadow-xs">
+                            <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>常態補給模式 (4大作業)
+                        </button>
+                        <button onclick="switchWorkMode('typhoon')" id="mode-btn-typhoon" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                            <i class="fa-solid fa-cloud-showers-heavy text-rose-600 mr-1"></i>颱風積水應變 (7步驟)
+                        </button>
+                    </div>
+
+                    <!-- 一鍵模擬颱風積水警報 -->
+                    <button onclick="triggerTyphoonDrill()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition shadow-xs alert-pulse" title="一鍵模擬花東豪雨積水情境並啟動應變流程">
+                        <i class="fa-solid fa-bolt mr-1"></i>模擬積水警報
+                    </button>
+
+                    <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
+
+                    <!-- JSON 匯出/匯入與重置 -->
+                    <button onclick="exportBackupJSON()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition shadow-2xs" title="下載 JSON 備份檔">
+                        <i class="fa-solid fa-download mr-1 text-teal-700"></i>備份
+                    </button>
+                    <button onclick="document.getElementById('json-import-input').click()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition shadow-2xs" title="還原 JSON 備份檔">
+                        <i class="fa-solid fa-upload mr-1 text-indigo-600"></i>還原
+                    </button>
+                    <button onclick="confirmResetAllData()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold transition" title="清空並恢復花東預設物資">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>重置
+                    </button>
                 </div>
             </div>
 
-            <!-- 7 步驟可點擊水平捲動導覽列 -->
-            <nav id="step-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                <button onclick="goToStep(1)" data-step="1" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-cyan-500 text-slate-950 shadow-md">
-                    1. 淹水盤點 (區域樹)
-                </button>
-                <button onclick="goToStep(2)" data-step="2" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    2. 進倉排序 (插入排序)
-                </button>
-                <button onclick="goToStep(3)" data-step="3" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    3. 貨架堆疊 (1×5×3)
-                </button>
-                <button onclick="goToStep(4)" data-step="4" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    4. 揀貨搬運 (河內之塔)
-                </button>
-                <button onclick="goToStep(5)" data-step="5" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    5. 倉內導航 (淹水迷宮)
-                </button>
-                <button onclick="goToStep(6)" data-step="6" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    6. 急件優先出庫 (Heap+暫存)
-                </button>
-                <button onclick="goToStep(7)" data-step="7" class="step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800">
-                    7. 出貨裝載 (FIFO 貨車)
-                </button>
+            <!-- 第二排：動態作業分頁導覽列 -->
+            <nav id="module-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- 動態產生分頁按鈕 -->
             </nav>
         </div>
     </header>
 
-    <!-- 主內容區 -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-
-        <!-- ==================== STEP 1: 淹水後盤點 (區域樹遍歷) ==================== -->
-        <section id="panel-step-1" class="step-panel active bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <!-- 全域關鍵指標摘要列 (KPI Summary Bar) -->
+    <div class="max-w-7xl w-full mx-auto px-4 pt-5 no-print">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between">
                 <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 1 / 7 • 完全二元樹與樹的遍歷</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">淹水後區域樹盤點（重點區域優先）</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">點擊節點可標記「淹水重點區域（優先盤點）」，再選擇前序、中序或後序執行盤點巡檢。</p>
+                    <div class="text-xs font-medium text-slate-500">在庫救災物資 / 急件數</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+                        <span id="kpi-total-cargo">0</span> 件
+                        <span class="text-xs font-bold text-rose-600 ml-1">(<span id="kpi-urgent-cargo">0</span> 急件)</span>
+                    </div>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-medium text-slate-500">1A~1E 防汛貨架使用率</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+                        <span id="kpi-shelf-used">0</span> / 15 格
+                    </div>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-medium text-slate-500">已發放物資 / 調度搬運</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+                        <span id="kpi-shipped-count">0</span> 件 / <span id="kpi-move-count" class="text-amber-600">0</span> 次
+                    </div>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i class="fa-solid fa-dolly"></i>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-medium text-slate-500">預估救災車隊派車</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-teal-700 mt-0.5">
+                        <span id="kpi-truck-count">0</span> 輛車次
+                    </div>
+                </div>
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <i class="fa-solid fa-truck-fast"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主作業區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-6">
+
+        <!-- ==================== 模組 A: 救災物資入庫建檔與理貨 ==================== -->
+        <section id="panel-inbound" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">物資入庫 • 救援物資建檔與重量整理</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">救災物資入庫建檔與急件標記</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">登錄進駐花東轉運站的救援與重建物資（品名/受援鄉鎮單號、重量、急件優先權），支援一鍵依重量或入庫序號整理，單倉容量上限 15 件。</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="runTreeTraversal('preorder')" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-play mr-1"></i>前序盤點 (Pre-order)
+                    <button onclick="sortCargosImmediate('weight')" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-arrow-up-short-wide mr-1"></i>依重量由輕到重排序
                     </button>
-                    <button onclick="runTreeTraversal('inorder')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition">
-                        中序盤點 (In-order)
-                    </button>
-                    <button onclick="runTreeTraversal('postorder')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition">
-                        後序盤點 (Post-order)
+                    <button onclick="sortCargosImmediate('id')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>依入庫序號排序
                     </button>
                 </div>
             </div>
 
-            <!-- 區域樹視覺化畫布 -->
-            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-6">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-slate-400">
-                    <span>提示：點擊任一倉區卡片切換「<span class="text-rose-400 font-bold">淹水重點區域</span>」標記</span>
-                    <button onclick="resetFloodNodes()" class="text-cyan-400 hover:underline">重置預設重點區</button>
+            <!-- 新增物資表單 -->
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">物資名稱 / 受援鄉鎮單號</label>
+                        <input type="text" id="input-cargo-name" placeholder="例如：光復鄉緊急飲用水箱 / HL-06" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-sm font-medium focus:outline-none focus:border-teal-600">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">單件重量 (kg)</label>
+                        <input type="number" id="input-cargo-weight" min="1" max="50" value="6" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold focus:outline-none focus:border-teal-600">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="flex items-center gap-2 cursor-pointer bg-white border border-slate-300 px-3.5 py-2 rounded-xl hover:border-rose-400 transition">
+                            <input type="checkbox" id="input-cargo-urgent" class="accent-rose-600 w-4 h-4">
+                            <span class="text-xs font-bold text-rose-600">標記為救災急件 🔥</span>
+                        </label>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <button onclick="addCargoRecord()" class="w-full px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-extrabold transition shadow-xs">
+                            <i class="fa-solid fa-plus mr-1"></i>登錄入庫
+                        </button>
+                    </div>
                 </div>
-
-                <!-- 樹狀層級排版 -->
-                <div class="flex flex-col items-center space-y-6 select-none">
-                    <!-- Root -->
-                    <div id="tree-node-ROOT" onclick="toggleFloodNode('ROOT')" class="tree-node cursor-pointer px-5 py-3 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center min-w-[160px]">
-                        <div class="text-xs text-slate-400">Root 總倉</div>
-                        <div class="font-extrabold text-white text-sm">主控中心 (ROOT)</div>
-                    </div>
-
-                    <!-- Level 1: 1F & 2F -->
-                    <div class="grid grid-cols-2 gap-6 sm:gap-16 w-full max-w-2xl">
-                        <div id="tree-node-1F" onclick="toggleFloodNode('1F')" class="tree-node cursor-pointer p-3.5 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">左子樹 • 一樓</div>
-                            <div class="font-extrabold text-white text-sm">1F 倉儲區</div>
-                        </div>
-                        <div id="tree-node-2F" onclick="toggleFloodNode('2F')" class="tree-node cursor-pointer p-3.5 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">右子樹 • 二樓</div>
-                            <div class="font-extrabold text-white text-sm">2F 倉儲區</div>
-                        </div>
-                    </div>
-
-                    <!-- Level 2: 1F(A)(B) & 2F(C)(D) -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 w-full max-w-4xl">
-                        <div id="tree-node-1F-A" onclick="toggleFloodNode('1F-A')" class="tree-node cursor-pointer p-3 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">1F 左葉</div>
-                            <div class="font-bold text-white text-sm">1F (A) 區</div>
-                        </div>
-                        <div id="tree-node-1F-B" onclick="toggleFloodNode('1F-B')" class="tree-node cursor-pointer p-3 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">1F 右葉</div>
-                            <div class="font-bold text-white text-sm">1F (B) 區</div>
-                        </div>
-                        <div id="tree-node-2F-C" onclick="toggleFloodNode('2F-C')" class="tree-node cursor-pointer p-3 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">2F 左葉</div>
-                            <div class="font-bold text-white text-sm">2F (C) 區</div>
-                        </div>
-                        <div id="tree-node-2F-D" onclick="toggleFloodNode('2F-D')" class="tree-node cursor-pointer p-3 rounded-2xl bg-slate-800 border-2 border-slate-600 text-center">
-                            <div class="text-xs text-slate-400">2F 右葉</div>
-                            <div class="font-bold text-white text-sm">2F (D) 區</div>
-                        </div>
-                    </div>
+                <!-- 快速帶入常見東部救災物資標籤 -->
+                <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                    <span class="text-slate-500 font-bold">快速帶入物資：</span>
+                    <button type="button" onclick="quickFillCargo('飲用水與口糧箱', 7, true)" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-teal-500 text-slate-700 font-bold">+ 飲用水口糧 (7kg/急)</button>
+                    <button type="button" onclick="quickFillCargo('慢性病急救醫療箱', 3, true)" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-teal-500 text-slate-700 font-bold">+ 急救醫療箱 (3kg/急)</button>
+                    <button type="button" onclick="quickFillCargo('防水帆布與沙包組', 8, false)" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-teal-500 text-slate-700 font-bold">+ 防水帆布沙包 (8kg)</button>
+                    <button type="button" onclick="quickFillCargo('鏈鋸與清淤工具組', 9, false)" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-teal-500 text-slate-700 font-bold">+ 災後清淤工具 (9kg)</button>
                 </div>
             </div>
 
-            <!-- 盤點結果輸出 -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="bg-rose-950/30 border border-rose-500/30 rounded-xl p-4">
-                    <div class="text-xs font-bold text-rose-400 mb-1.5"><i class="fa-solid fa-triangle-exclamation mr-1"></i>第一階段：優先盤點（淹水重點區域）</div>
-                    <div id="priority-inspection-output" class="text-sm font-bold text-rose-200">1F (A) 區 → 1F (B) 區</div>
+            <!-- 搜尋篩選與物資資料表格 -->
+            <div class="space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="relative flex-1 max-w-sm">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="search-cargo-input" oninput="renderInboundTable()" placeholder="搜尋編號、物資名稱或鄉鎮單號..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-teal-600">
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 font-bold">
+                            <input type="checkbox" id="filter-urgent-only" onchange="renderInboundTable()" class="accent-rose-600">
+                            <span>僅顯示救災急件</span>
+                        </label>
+                    </div>
                 </div>
-                <div class="bg-cyan-950/30 border border-cyan-500/30 rounded-xl p-4">
-                    <div class="text-xs font-bold text-cyan-400 mb-1.5"><i class="fa-solid fa-route mr-1"></i>第二階段：全區遍歷盤點順序 (<span id="traversal-mode-label">前序</span>)</div>
-                    <div id="normal-inspection-output" class="text-sm font-bold text-cyan-100">點擊上方遍歷按鈕開始演示...</div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase">
+                                <th class="py-3 px-4">物資編號</th>
+                                <th class="py-3 px-4">物資名稱 / 受援單號</th>
+                                <th class="py-3 px-4">重量</th>
+                                <th class="py-3 px-4">配送優先級</th>
+                                <th class="py-3 px-4">防汛儲位</th>
+                                <th class="py-3 px-4 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inbound-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- 動態生成 -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>
 
-        <!-- ==================== STEP 2: 貨物進倉排序 (插入排序動畫 & 貨物建檔) ==================== -->
-        <section id="panel-step-2" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <!-- ==================== 模組 B: 1×5×3 防汛立體貨架上架與空位查詢 ==================== -->
+        <section id="panel-shelf" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 2 / 7 • ADT 陣列與插入排序 (Insertion Sort)</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">貨物進倉重量排序與急件標記</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">在此設定每件貨物的重量與「急件 🔥」屬性（後續貨架堆疊、急件出庫與貨車裝載皆會直接沿用此清單）。</p>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">防汛儲位管理 • 1列 × 5欄 (1A~1E) × 3層高度</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">防汛立體貨架上架配置與積水風險檢視</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">點擊待上架物資後指定貨架放入，或一鍵自動上架；第 1 層（底層）為易受積水波及區，第 2～3 層為中高層防汛安全區。</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="startInsertionSortAnimation()" id="btn-start-sort" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-play mr-1"></i>播放插入排序動畫
+                    <button onclick="autoAssignShelves()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>一鍵防壓自動上架
                     </button>
-                    <button onclick="resetDefaultCargos()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        還原預設範例 [5, 10, 2, 9, 7]
-                    </button>
-                </div>
-            </div>
-
-            <!-- 新增貨物與清單編輯 -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-4">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-bold text-white">待入庫貨物清單（Step 3 堆疊來源）</span>
-                        <span id="cargo-count-badge" class="text-xs font-bold text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded-full">共 5 件 / 上限 15 件</span>
-                    </div>
-
-                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
-                        <div class="text-xs font-bold text-cyan-400">新增入庫貨物（全倉物理上限 15 件）：</div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <input type="number" id="new-cargo-weight" min="1" max="50" value="6" placeholder="重量(kg)" class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-cyan-400">
-                            <label class="flex items-center gap-1.5 text-xs font-bold text-rose-300 cursor-pointer bg-rose-950/40 border border-rose-500/30 px-3 py-2 rounded-xl">
-                                <input type="checkbox" id="new-cargo-urgent" class="accent-rose-500 w-4 h-4">
-                                <span>設為急件 🔥</span>
-                            </label>
-                            <button onclick="addNewCargo()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
-                                <i class="fa-solid fa-plus mr-1"></i>加入貨物
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 貨物卡片列表 -->
-                    <div id="cargo-editor-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
-                        <!-- 動態生成 -->
-                    </div>
-                </div>
-
-                <!-- 插入排序長條圖動畫區 -->
-                <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-sm font-bold text-white">插入排序 (Insertion Sort) 視覺化演示</span>
-                        <span id="sort-status-text" class="text-xs font-bold text-amber-400">準備就緒，點擊播放按鈕觀察排序過程</span>
-                    </div>
-
-                    <div id="sort-bars-container" class="h-64 flex items-end justify-center gap-3 sm:gap-5 px-4 pt-8 pb-4 bg-slate-900/60 rounded-xl border border-slate-800/80">
-                        <!-- 動態生成長條圖 -->
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-4 mt-3 text-xs text-slate-400">
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-cyan-400 inline-block"></span>未排序貨物</span>
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span>目前抽取比較 (Key)</span>
-                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-400 inline-block"></span>已完成局部排序</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== STEP 3: 貨架狀態與 3 層堆疊 ==================== -->
-        <section id="panel-step-3" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 3 / 7 • 1×5 矩陣與每格 3 層高度堆疊 (z=1~3)</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">倉庫貨架狀態與多層堆疊配置（1A ~ 1E）</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">嚴格連動 Step 2 設定的貨物清單（含實際重量與急件標記），可一鍵從左到右、從下到上自動堆疊，或手動點擊格子放入。</p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button onclick="autoStackCargos(false)" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-cyan-500/20">
-                        <i class="fa-solid fa-layer-group mr-1"></i>依序自動堆疊入庫
-                    </button>
-                    <button onclick="loadNotebookGridPreset()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        載入 1 列分散示意位置
-                    </button>
-                    <button onclick="clearWarehouseGrid()" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold transition">
-                        清空貨架
+                    <button onclick="clearAllShelves()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                        全部下架
                     </button>
                 </div>
             </div>
 
-            <!-- 嚴格綁定 Step 2 待入庫貨物清單 + 貨架容量進度 -->
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs sm:text-sm font-bold text-white">
-                        <i class="fa-solid fa-boxes-stacked text-cyan-400 mr-1.5"></i>來自 Step 2 的待入庫貨物（點擊任一貨架格子即可依序放入下一件）：
+            <!-- 待上架區與儲位搜尋 -->
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold text-slate-700">
+                        <i class="fa-solid fa-dolly-flatbed text-teal-700 mr-1.5"></i>待上架救災物資佇列（點擊選取欲上架的物資）：
                     </div>
-                    <div id="grid-capacity-badge" class="text-xs font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
-                        已上架：0 / 15 件
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-location-crosshairs absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="shelf-locate-input" oninput="renderShelfGrid()" placeholder="輸入編號或物資名稱高亮定位..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium focus:outline-none focus:border-teal-600">
                     </div>
                 </div>
-                <div id="step3-pending-cargos" class="flex flex-wrap gap-2">
-                    <!-- 動態顯示尚未放入貨架的 Step 2 貨物 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-bold">
+                    <div class="text-teal-800 bg-teal-50/90 border border-teal-200/80 px-3 py-1.5 rounded-lg">
+                        <i class="fa-solid fa-weight-hanging mr-1"></i>防壓堆疊規則：系統自動將「較重物資」排在最前面優先上架（重貨在下、輕貨在上），避免輕質醫療/乾糧箱被壓損。
+                    </div>
+                    <div class="text-amber-900 bg-amber-50/90 border border-amber-200/80 px-3 py-1.5 rounded-lg">
+                        <i class="fa-solid fa-water mr-1"></i>防汛高度分級：<b>第1層(底)</b>易受地面積水波及；<b>第2～3層</b>為防汛墊高安全層，建議優先將怕水物資墊高。
+                    </div>
+                </div>
+                <div id="pending-shelf-list" class="flex flex-wrap gap-2">
+                    <!-- 動態生成待上架物資 -->
                 </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <!-- 左側：1x5 倉庫貨架網格 -->
-                <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-4">
+                <!-- 左側：1A ~ 1E 貨架檢視 -->
+                <div class="lg:col-span-8 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5">
-                            <span class="text-xs font-bold text-slate-400 mr-1">檢視層級：</span>
-                            <button onclick="setGridLayerView(0)" data-layer="0" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950">全部疊圖 (1~3層)</button>
-                            <button onclick="setGridLayerView(1)" data-layer="1" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">第 1 層 (底)</button>
-                            <button onclick="setGridLayerView(2)" data-layer="2" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">第 2 層 (中)</button>
-                            <button onclick="setGridLayerView(3)" data-layer="3" class="layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">第 3 層 (頂)</button>
+                            <span class="text-xs font-bold text-slate-500">高度視角：</span>
+                            <button onclick="setShelfLayerFilter(0)" data-slayer="0" class="slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-700 text-white">全部3層疊圖</button>
+                            <button onclick="setShelfLayerFilter(1)" data-slayer="1" class="slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">第1層(低窪防汛警戒)</button>
+                            <button onclick="setShelfLayerFilter(2)" data-slayer="2" class="slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">第2層(安全墊高)</button>
+                            <button onclick="setShelfLayerFilter(3)" data-slayer="3" class="slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">第3層(高架防汛)</button>
                         </div>
-                        <span class="text-xs text-slate-400">左鍵點擊放貨 / 右鍵移除頂層</span>
+                        <span class="text-xs text-slate-400">左鍵點擊放入選取物資 / 右鍵移除頂層</span>
                     </div>
 
-                    <!-- 1x5 貨架網格容器 -->
-                    <div id="warehouse-grid-container" class="space-y-2">
-                        <!-- 動態生成 1 行 x 5 列 -->
+                    <div id="shelf-grid-board" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                        <!-- 動態生成 1A ~ 1E -->
                     </div>
                 </div>
 
-                <!-- 右側：各排空位輸出 (對應手寫筆記第 7 點 Output) -->
-                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-4">
+                <!-- 右側：各排剩餘空位與積水受影響提醒 -->
+                <div class="lg:col-span-4 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-col justify-between space-y-4">
                     <div>
-                        <div class="text-sm font-bold text-white mb-1">貨架剩餘空位即時分析（1A ~ 1E 矩陣陣列）</div>
-                        <p class="text-xs text-slate-400 mb-3">系統自動掃描 1 列 × 5 欄（每格上限 3 層）各貨架尚可存放的高度層位：</p>
-                        <div id="empty-slots-output" class="space-y-2 font-mono text-xs">
-                            <!-- 動態生成 1A ~ 1E 剩餘空位 -->
+                        <h3 class="text-sm font-extrabold text-slate-900 mb-1">各貨架可用空位統計</h3>
+                        <p class="text-xs text-slate-500 mb-3">即時顯示 1A ~ 1E 尚可堆疊的層數與建議防汛儲位：</p>
+                        <div id="shelf-vacancy-summary" class="space-y-2 text-xs">
+                            <!-- 動態生成 -->
                         </div>
                     </div>
 
-                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-1">
-                        <div class="font-bold text-cyan-400">堆疊規則說明：</div>
-                        <div>• 每個底座格子（1A ~ 1E）最多可垂直堆疊 <span class="text-white font-bold">3 層</span>（全倉上限 15 件）。</div>
-                        <div>• 若下層貨物需優先出庫，Step 6 會自動將上層貨物移至暫存區，取出後再放回原位。</div>
+                    <div id="shelf-flood-warning-box" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-1.5">
+                        <div class="font-extrabold text-emerald-800"><i class="fa-solid fa-shield-halved mr-1"></i>儲位防汛狀態正常</div>
+                        <div>目前無積水封鎖區波及 1A~1E 貨架。</div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- ==================== STEP 4: 揀貨作業 (河內之塔最小搬運) ==================== -->
-        <section id="panel-step-4" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <!-- ==================== 模組 C: 災區轉運站巡檢與倉內積水避障動線 ==================== -->
+        <section id="panel-safety" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 4 / 7 • 堆疊 (Stack) 與河內之塔演算法</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">揀貨作業：淹水剩三塊 ABC 區最小搬運演示</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">輸入貨品層數 N，演算法自動計算並動畫演示如何透過暫存區 B 將 A 區貨物全數移至 C 區（最小搬運量 = 2ⁿ - 1）。</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <label class="text-xs font-bold text-slate-300">貨品數量 N：</label>
-                    <select id="hanoi-disk-count" onchange="resetHanoiAnimation()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold">
-                        <option value="2">2 件 (最小 3 步)</option>
-                        <option value="3" selected>3 件 (最小 7 步)</option>
-                        <option value="4">4 件 (最小 15 步)</option>
-                        <option value="5">5 件 (最小 31 步)</option>
-                    </select>
-                    <button onclick="startHanoiAnimation()" id="btn-hanoi-play" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-play mr-1"></i>開始最小搬運動畫
-                    </button>
-                    <button onclick="resetHanoiAnimation()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        重置
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <!-- 三柱視覺化畫布 -->
-                <div class="lg:col-span-8 bg-slate-950/70 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="text-xs font-bold text-slate-400">大貨在下、小貨在上（每次僅能移動最頂層 1 件貨物）</span>
-                        <span id="hanoi-step-counter" class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-extrabold">
-                            目前步數：0 / 最小搬運量：7 步
-                        </span>
-                    </div>
-
-                    <div id="hanoi-towers-container" class="grid grid-cols-3 gap-4 h-60 items-end pt-6 pb-2 px-2 bg-slate-900/50 rounded-xl border border-slate-800/80">
-                        <!-- 動態生成 A, B, C 三區堆疊 -->
-                    </div>
-                </div>
-
-                <!-- 搬運步驟紀錄 -->
-                <div class="lg:col-span-4 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col">
-                    <div class="text-sm font-bold text-white mb-2">最小搬運步驟紀錄</div>
-                    <div id="hanoi-log-list" class="flex-1 max-h-60 overflow-y-auto space-y-1.5 text-xs font-mono text-slate-300 pr-1">
-                        <div class="text-slate-500">點擊「開始最小搬運動畫」檢視詳細移動過程...</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== STEP 5: 倉內導航 (淹水迷宮最短路徑) ==================== -->
-        <section id="panel-step-5" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 5 / 7 • 棋盤網格與廣度優先搜尋 (BFS 最短路徑)</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">倉內導航：自訂淹水區域與最短避障路徑</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">點擊棋盤格子可自由設定或取消「淹水障礙區」，系統即時計算從起點 (左上) 到終點 (右下) 的最短安全路徑。</p>
+                    <span id="safety-panel-badge" class="text-xs font-bold uppercase tracking-wider text-teal-700">防災巡檢與避障動線 • 花東轉運站狀態與倉內積水繞道</span>
+                    <h2 id="safety-panel-title" class="text-xl font-extrabold text-slate-900 mt-0.5">颱風淹水警戒區巡檢與作業避障動線</h2>
+                    <p id="safety-panel-desc" class="text-xs sm:text-sm text-slate-500 mt-1">標記積水或道路受阻之花東轉運倉區以產生優先巡檢派工順序，並於倉區平面圖點擊標記積水封鎖格，即時計算安全通行路線。</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="findShortestMazePath()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-route mr-1"></i>搜尋最短安全路徑
+                    <button onclick="resetSafetyDefaults()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        還原預設颱風警戒區
                     </button>
-                    <button onclick="setDefaultFloodMaze()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        還原筆記淹水圖形
-                    </button>
-                    <button onclick="clearFloodMaze()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        清空全部淹水
+                    <button onclick="clearAllObstacles()" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
+                        解除全部積水封鎖
                     </button>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-                <div class="lg:col-span-7 flex justify-center bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-6">
-                    <div id="maze-grid-container" class="grid grid-cols-8 gap-1.5 w-full max-w-md aspect-square">
-                        <!-- 動態生成 8x8 網格 -->
-                    </div>
-                </div>
-
-                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-5 space-y-4">
-                    <div class="text-sm font-bold text-white">導航狀態與圖例說明</div>
-                    <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <div class="flex items-center gap-2 bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                            <span class="w-4 h-4 rounded bg-emerald-500 inline-block"></span>
-                            <span class="font-bold text-emerald-300">起點 (0,0)</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5" id="safety-grid-wrapper">
+                <!-- 左側：花東轉運站樓層與區域狀態 -->
+                <div id="safety-zone-col" class="lg:col-span-5 space-y-4">
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-extrabold text-slate-900">花東轉運站區域巡檢設定</span>
+                            <select id="inspection-order-select" onchange="renderZoneInspection()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700">
+                                <option value="preorder">巡檢順序：總控由上而下 (前序)</option>
+                                <option value="inorder">巡檢順序：南北分站橫向 (中序)</option>
+                                <option value="postorder">巡檢順序：基層低窪優先向上 (後序)</option>
+                            </select>
                         </div>
-                        <div class="flex items-center gap-2 bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                            <span class="w-4 h-4 rounded bg-rose-500 inline-block"></span>
-                            <span class="font-bold text-rose-300">終點 (7,7)</span>
-                        </div>
-                        <div class="flex items-center gap-2 bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                            <span class="w-4 h-4 rounded bg-blue-600 inline-block"></span>
-                            <span class="font-bold text-blue-300">淹水障礙區 (可點擊)</span>
-                        </div>
-                        <div class="flex items-center gap-2 bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                            <span class="w-4 h-4 rounded bg-amber-400 inline-block"></span>
-                            <span class="font-bold text-amber-300">最短安全路徑</span>
+                        <p class="text-xs text-slate-500">點擊下方站點卡片可切換「正常 / 豪雨積水重點巡檢」狀態：</p>
+                        <div id="zone-cards-container" class="grid grid-cols-2 gap-2">
+                            <!-- 動態生成 -->
                         </div>
                     </div>
 
-                    <div id="maze-result-box" class="bg-cyan-950/30 border border-cyan-500/30 rounded-xl p-4 space-y-1">
-                        <div class="text-xs font-bold text-cyan-400">路徑搜尋結果：</div>
-                        <div id="maze-result-text" class="text-sm font-extrabold text-white">已找到最短路徑，共需移動 14 步！</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== STEP 6: 急件優先出庫 (Heap + 暫存區 + 總共搬運次數) ==================== -->
-        <section id="panel-step-6" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 6 / 7 • 急件優先 (Heap) + FIFO + 不限容量暫存區</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">急件優先出庫與總搬運次數模擬</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">直接沿用前面步驟設定的「急件 🔥」與「FIFO 入庫序號」出庫；若上層有貨物遮擋，移至暫存區 (+1) 與歸位放回 (+1) 皆計入總搬運次數。</p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button onclick="stepOutboundSimulation()" id="btn-sim-next" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-forward-step mr-1"></i>單步執行出庫
-                    </button>
-                    <button onclick="runFullOutboundSimulation()" id="btn-sim-all" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition shadow">
-                        <i class="fa-solid fa-bolt mr-1"></i>一鍵完成全部出庫
-                    </button>
-                    <button onclick="initStep6Simulation()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        重置出庫模擬
-                    </button>
-                </div>
-            </div>
-
-            <!-- 數據統計儀表板 -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div class="text-xs text-slate-400">待出庫剩餘件數</div>
-                    <div id="sim-remaining-count" class="text-2xl font-black text-white mt-1">0 件</div>
-                </div>
-                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div class="text-xs text-slate-400">已完成出庫件數</div>
-                    <div id="sim-completed-count" class="text-2xl font-black text-emerald-400 mt-1">0 件</div>
-                </div>
-                <div class="bg-amber-950/30 border border-amber-500/40 rounded-xl p-3.5">
-                    <div class="text-xs text-amber-300 font-bold">總共搬運次數 (移走＋歸位)</div>
-                    <div id="sim-move-count" class="text-2xl font-black text-amber-400 mt-1">0 次</div>
-                </div>
-                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
-                    <div class="text-xs text-slate-400">暫存區目前狀態</div>
-                    <div id="sim-buffer-count" class="text-2xl font-black text-cyan-400 mt-1">0 件 (無上限)</div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <!-- 左側：即時倉庫堆疊狀態 + 暫存區 -->
-                <div class="lg:col-span-7 space-y-4">
-                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-                        <div class="flex items-center justify-between mb-3">
-                            <span class="text-sm font-bold text-white">即時倉庫貨架堆疊狀態 (1A ~ 1E, z=1~3)</span>
-                            <span class="text-xs text-slate-400">下一件目標出庫貨物會以黃框標示</span>
-                        </div>
-                        <div class="grid grid-cols-5 gap-2" id="sim-warehouse-grid">
-                            <!-- 動態渲染 5 格子的即時 3 層狀態 -->
-                        </div>
-                    </div>
-
-                    <!-- 不限容量暫存區 -->
-                    <div class="bg-slate-950/70 border border-dashed border-cyan-500/40 rounded-xl p-4">
-                        <div class="text-xs font-bold text-cyan-400 mb-2"><i class="fa-solid fa-boxes-packing mr-1"></i>不限容量暫存區 (Buffer Zone)：</div>
-                        <div id="sim-buffer-zone" class="flex flex-wrap gap-2 min-h-[36px] items-center">
-                            <span class="text-xs text-slate-500">目前無暫存貨物</span>
+                    <div class="bg-teal-50/80 border border-teal-200 rounded-2xl p-4 space-y-2">
+                        <div class="text-xs font-extrabold text-teal-900"><i class="fa-solid fa-clipboard-list mr-1"></i>即時生成防災巡檢派工順序：</div>
+                        <div id="inspection-plan-output" class="text-xs font-bold text-slate-800 leading-relaxed">
+                            <!-- 動態生成 -->
                         </div>
                     </div>
                 </div>
 
-                <!-- 右側：最終出庫序列與操作日誌 -->
-                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-4">
-                    <div>
-                        <div class="text-sm font-bold text-white mb-2">最終出庫序列 (急件優先 → FIFO)</div>
-                        <div id="sim-outbound-sequence" class="flex flex-wrap gap-1.5 min-h-[40px] bg-slate-900 p-2.5 rounded-xl border border-slate-800">
-                            <span class="text-xs text-slate-500">尚未出庫任何貨物</span>
-                        </div>
-                    </div>
-
-                    <div class="flex-1 flex flex-col">
-                        <div class="text-sm font-bold text-white mb-2">出庫與暫存搬運詳細日誌</div>
-                        <div id="sim-log-container" class="flex-1 max-h-60 overflow-y-auto space-y-1.5 text-xs font-mono bg-slate-900/90 p-3 rounded-xl border border-slate-800">
-                            <div class="text-slate-400">點擊「單步執行出庫」或「一鍵完成全部出庫」開始模擬...</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== STEP 7: 出貨裝載 (FIFO 佇列與載重分配) ==================== -->
-        <section id="panel-step-7" class="step-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Step 7 / 7 • 佇列 (FIFO) 與有限載重裝車分配</span>
-                    <h2 class="text-xl font-extrabold text-white mt-0.5">出貨裝載分配（自動帶入出庫貨物清單）</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">自動同步 Step 2 設定與 Step 6 出庫順序的貨物清單，調整單輛貨車最大乘重滑桿，即時計算所需車輛數與每車裝載明細。</p>
-                </div>
-                <div class="flex flex-wrap gap-2 self-start sm:self-auto">
-                    <button onclick="syncOutboundToTruckOrders(false)" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold transition shadow-lg shadow-cyan-500/20">
-                        <i class="fa-solid fa-arrows-rotate mr-1"></i>同步前面步驟出庫貨物
-                    </button>
-                    <button onclick="resetFifoOrders()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-                        還原筆記範例 [6, 3, 4, 2, 3]
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <!-- 左側：控制滑桿與訂單佇列 -->
-                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-5">
-                    <!-- 最大乘重滑桿 -->
-                    <div class="space-y-2">
-                        <div class="flex justify-between items-center">
-                            <label for="truck-capacity-slider" class="text-sm font-bold text-white">單輛貨車最大乘重：</label>
-                            <span id="truck-capacity-display" class="px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-black text-sm">10 kg</span>
-                        </div>
-                        <input type="range" id="truck-capacity-slider" min="5" max="30" value="10" oninput="calculateTruckLoading()" class="w-full accent-cyan-400 cursor-pointer">
-                        <div class="flex justify-between text-[11px] text-slate-500">
-                            <span>5 kg</span>
-                            <span>15 kg</span>
-                            <span>30 kg</span>
-                        </div>
-                    </div>
-
-                    <!-- 額外追加臨時訂單 -->
-                    <div class="space-y-2 pt-2 border-t border-slate-800">
-                        <label class="text-xs font-bold text-slate-300">額外追加臨時訂單重量 (kg)：</label>
-                        <div class="flex gap-2">
-                            <input type="number" id="new-order-weight" min="1" max="30" value="4" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-bold">
-                            <button onclick="addFifoOrder()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
-                                <i class="fa-solid fa-plus mr-1"></i>加入尾端
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 目前待上貨佇列顯示 -->
-                    <div class="space-y-2">
-                        <div class="text-xs font-bold text-slate-400">目前待上貨佇列順序（含貨號、急件與重量）：</div>
-                        <div id="fifo-queue-container" class="flex flex-wrap items-center gap-2 bg-slate-900/80 border border-slate-800 rounded-xl p-3">
-                            <!-- 動態渲染訂單佇列 -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 右側：貨車分配視覺化結果 -->
-                <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-4">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-bold text-white">貨車裝載分配結果</span>
-                        <span id="total-trucks-count" class="px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-black">
-                            共需 2 台貨車
-                        </span>
-                    </div>
-
-                    <div id="trucks-result-container" class="space-y-3">
-                        <!-- 動態生成每台貨車裝載卡片 -->
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 底部上一步 / 下一步導覽按鈕 -->
-        <footer class="flex items-center justify-between pt-2 pb-8">
-            <button onclick="prevStep()" id="btn-prev-step" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-white text-sm font-bold transition flex items-center gap-2">
-                <i class="fa-solid fa-arrow-left"></i>上一步
-            </button>
-            <div class="text-xs text-slate-500 hidden sm:block">點擊上方任一步驟標籤亦可隨時切換檢視</div>
-            <button onclick="nextStep()" id="btn-next-step" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 text-sm font-extrabold transition shadow-lg shadow-cyan-500/20 flex items-center gap-2">
-                下一步<i class="fa-solid fa-arrow-right"></i>
-            </button>
-        </footer>
-    </main>
-
-    <!-- 完整互動與演算法邏輯腳本 -->
-    <script>
-        // ==================== 全域提示訊息 ====================
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const toast = document.createElement('div');
-            const colors = {
-                info: 'bg-slate-800 border-cyan-500/50 text-cyan-100',
-                success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
-                warn: 'bg-rose-950/90 border-rose-500/60 text-rose-200'
-            };
-            toast.className = `px-4 py-3 rounded-xl border text-xs font-bold shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 300);
-            }, 2600);
-        }
-
-        // ==================== 步驟切換控制 ====================
-        let currentStep = 1;
-        const TOTAL_STEPS = 7;
-
-        function goToStep(step) {
-            if (step < 1 || step > TOTAL_STEPS) return;
-            currentStep = step;
-
-            document.querySelectorAll('.step-panel').forEach(panel => {
-                panel.classList.remove('active');
-            });
-            const activePanel = document.getElementById(`panel-step-${step}`);
-            if (activePanel) activePanel.classList.add('active');
-
-            document.querySelectorAll('.step-tab').forEach(tab => {
-                const tabStep = parseInt(tab.dataset.step, 10);
-                if (tabStep === step) {
-                    tab.className = 'step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-cyan-500 text-slate-950 shadow-md';
-                } else {
-                    tab.className = 'step-tab flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800/80 text-slate-300 hover:bg-slate-800';
-                }
-            });
-
-            const badge = document.getElementById('step-badge');
-            if (badge) badge.textContent = `目前進度：步驟 ${step} / ${TOTAL_STEPS}`;
-
-            const prevBtn = document.getElementById('btn-prev-step');
-            const nextBtn = document.getElementById('btn-next-step');
-            if (prevBtn) prevBtn.disabled = (step === 1);
-            if (nextBtn) {
-                nextBtn.innerHTML = step === TOTAL_STEPS
-                    ? '<i class="fa-solid fa-check mr-1"></i>完成模擬'
-                    : '下一步<i class="fa-solid fa-arrow-right ml-1"></i>';
-            }
-
-            // 切換至特定步驟時同步資料
-            if (currentStep === 3) {
-                renderWarehouseGrid();
-            } else if (currentStep === 6) {
-                initStep6Simulation();
-            } else if (currentStep === 7) {
-                syncOutboundToTruckOrders(true);
-            }
-        }
-
-        function nextStep() {
-            if (currentStep < TOTAL_STEPS) {
-                goToStep(currentStep + 1);
-            } else {
-                showToast('已完成全流程 7 步驟倉儲模擬！', 'success');
-            }
-        }
-
-        function prevStep() {
-            if (currentStep > 1) {
-                goToStep(currentStep - 1);
-            }
-        }
-
-        // ==================== STEP 1: 區域樹與遍歷 ====================
-        let priorityFloodNodes = new Set(['1F-A', '1F-B']);
-        let treeAnimTimers = [];
-
-        const TREE_LABELS = {
-            'ROOT': '主控中心 (ROOT)',
-            '1F': '1F 倉儲區',
-            '2F': '2F 倉儲區',
-            '1F-A': '1F (A) 區',
-            '1F-B': '1F (B) 區',
-            '2F-C': '2F (C) 區',
-            '2F-D': '2F (D) 區'
-        };
-
-        const TRAVERSAL_ORDERS = {
-            preorder: ['ROOT', '1F', '1F-A', '1F-B', '2F', '2F-C', '2F-D'],
-            inorder: ['1F-A', '1F', '1F-B', 'ROOT', '2F-C', '2F', '2F-D'],
-            postorder: ['1F-A', '1F-B', '1F', '2F-C', '2F-D', '2F', 'ROOT']
-        };
-
-        function renderTreeNodes() {
-            Object.keys(TREE_LABELS).forEach(nodeId => {
-                const el = document.getElementById(`tree-node-${nodeId}`);
-                if (!el) return;
-                if (priorityFloodNodes.has(nodeId)) {
-                    el.classList.remove('bg-slate-800', 'border-slate-600');
-                    el.classList.add('bg-rose-950/80', 'border-rose-500');
-                } else {
-                    el.classList.remove('bg-rose-950/80', 'border-rose-500');
-                    el.classList.add('bg-slate-800', 'border-slate-600');
-                }
-            });
-
-            const priOut = document.getElementById('priority-inspection-output');
-            if (priOut) {
-                if (priorityFloodNodes.size === 0) {
-                    priOut.textContent = '目前無標記重點淹水區域';
-                } else {
-                    const list = Array.from(priorityFloodNodes).map(id => TREE_LABELS[id]);
-                    priOut.textContent = list.join(' → ');
-                }
-            }
-        }
-
-        function toggleFloodNode(nodeId) {
-            if (priorityFloodNodes.has(nodeId)) {
-                priorityFloodNodes.delete(nodeId);
-            } else {
-                priorityFloodNodes.add(nodeId);
-            }
-            renderTreeNodes();
-        }
-
-        function resetFloodNodes() {
-            priorityFloodNodes = new Set(['1F-A', '1F-B']);
-            renderTreeNodes();
-            showToast('已重置預設淹水重點區域 (1F-A, 1F-B)', 'info');
-        }
-
-        function runTreeTraversal(mode) {
-            treeAnimTimers.forEach(t => clearTimeout(t));
-            treeAnimTimers = [];
-            renderTreeNodes();
-
-            const modeNames = { preorder: '前序 (Pre-order)', inorder: '中序 (In-order)', postorder: '後序 (Post-order)' };
-            const labelEl = document.getElementById('traversal-mode-label');
-            if (labelEl) labelEl.textContent = modeNames[mode];
-
-            const order = TRAVERSAL_ORDERS[mode];
-            const outEl = document.getElementById('normal-inspection-output');
-            const visitedNames = [];
-
-            order.forEach((nodeId, idx) => {
-                const timer = setTimeout(() => {
-                    document.querySelectorAll('.tree-node').forEach(n => n.classList.remove('visiting', 'border-cyan-400'));
-                    const el = document.getElementById(`tree-node-${nodeId}`);
-                    if (el) {
-                        el.classList.add('visiting', 'border-cyan-400');
-                    }
-                    visitedNames.push(TREE_LABELS[nodeId]);
-                    if (outEl) outEl.textContent = visitedNames.join(' → ');
-                }, idx * 420);
-                treeAnimTimers.push(timer);
-            });
-        }
-
-        // ==================== STEP 2: 貨物建檔與插入排序 ====================
-        let cargoList = [
-            { id: 1, weight: 5, urgent: false },
-            { id: 2, weight: 10, urgent: true },
-            { id: 3, weight: 2, urgent: false },
-            { id: 4, weight: 9, urgent: true },
-            { id: 5, weight: 7, urgent: false }
-        ];
-        let nextCargoId = 6;
-        let isSorting = false;
-
-        function renderCargoEditor() {
-            const container = document.getElementById('cargo-editor-list');
-            const badge = document.getElementById('cargo-count-badge');
-            if (badge) badge.textContent = `共 ${cargoList.length} 件 / 上限 ${MAX_WAREHOUSE_CAPACITY} 件`;
-            if (!container) return;
-
-            if (cargoList.length === 0) {
-                container.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">目前無貨物，請由上方新增入庫貨物</div>';
-                return;
-            }
-
-            container.innerHTML = cargoList.map((cargo, idx) => `
-                <div class="flex items-center justify-between bg-slate-900 border ${cargo.urgent ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl px-3 py-2">
-                    <div class="flex items-center gap-2.5">
-                        <span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-400 font-mono text-xs font-bold">#${cargo.id}</span>
-                        <span class="text-sm font-extrabold text-white">${cargo.weight} kg</span>
-                        ${cargo.urgent ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-bold">急件 🔥</span>' : '<span class="text-[11px] text-slate-500">一般件</span>'}
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="toggleCargoUrgent(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold ${cargo.urgent ? 'text-amber-300' : 'text-rose-400'}" title="切換急件">
-                            ${cargo.urgent ? '改一般' : '設急件'}
-                        </button>
-                        <button onclick="removeCargo(${idx})" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs font-bold" title="刪除貨物">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function addNewCargo() {
-            if (isSorting) return;
-            if (cargoList.length >= MAX_WAREHOUSE_CAPACITY) {
-                showToast(`已達全倉物理容量上限 (${MAX_WAREHOUSE_CAPACITY} 件)，無法再新增！`, 'warn');
-                return;
-            }
-            const weightInput = document.getElementById('new-cargo-weight');
-            const urgentInput = document.getElementById('new-cargo-urgent');
-            const w = Math.max(1, Math.min(50, parseInt(weightInput.value, 10) || 5));
-            const urgent = urgentInput ? urgentInput.checked : false;
-
-            cargoList.push({ id: nextCargoId++, weight: w, urgent });
-            renderCargoEditor();
-            renderSortBars();
-            renderWarehouseGrid();
-            showToast(`已新增貨物 #${nextCargoId - 1} (${w}kg)`, 'success');
-        }
-
-        function toggleCargoUrgent(idx) {
-            if (isSorting || !cargoList[idx]) return;
-            cargoList[idx].urgent = !cargoList[idx].urgent;
-            renderCargoEditor();
-            renderWarehouseGrid();
-        }
-
-        function removeCargo(idx) {
-            if (isSorting) return;
-            cargoList.splice(idx, 1);
-            renderCargoEditor();
-            renderSortBars();
-            renderWarehouseGrid();
-        }
-
-        function resetDefaultCargos() {
-            if (isSorting) return;
-            cargoList = [
-                { id: 1, weight: 5, urgent: false },
-                { id: 2, weight: 10, urgent: true },
-                { id: 3, weight: 2, urgent: false },
-                { id: 4, weight: 9, urgent: true },
-                { id: 5, weight: 7, urgent: false }
-            ];
-            nextCargoId = 6;
-            renderCargoEditor();
-            renderSortBars();
-            renderWarehouseGrid();
-            showToast('已還原預設 5 件範例貨物', 'info');
-        }
-
-        function renderSortBars(activeIdx = -1, sortedBoundary = -1) {
-            const container = document.getElementById('sort-bars-container');
-            if (!container) return;
-            if (cargoList.length === 0) {
-                container.innerHTML = '<div class="text-xs text-slate-500">無貨物可排序</div>';
-                return;
-            }
-            const maxW = Math.max(...cargoList.map(c => c.weight), 10);
-            container.innerHTML = cargoList.map((c, idx) => {
-                const heightPct = Math.max(18, Math.round((c.weight / maxW) * 100));
-                let barColor = 'bg-cyan-500';
-                if (idx === activeIdx) barColor = 'bg-amber-400 scale-105';
-                else if (idx <= sortedBoundary) barColor = 'bg-emerald-400';
-
-                return `
-                    <div class="flex flex-col items-center justify-end h-full flex-1 max-w-[56px]">
-                        <div class="text-xs font-extrabold text-white mb-1">${c.weight}</div>
-                        <div style="height: ${heightPct}%" class="sort-bar w-full rounded-t-xl ${barColor} flex items-end justify-center pb-1.5 shadow-md">
-                            <span class="text-[10px] font-black text-slate-950">#${c.id}</span>
-                        </div>
-                        <div class="text-[10px] font-bold mt-1.5 ${c.urgent ? 'text-rose-400' : 'text-slate-400'}">${c.urgent ? '🔥急' : '一般'}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        async function startInsertionSortAnimation() {
-            if (isSorting || cargoList.length <= 1) return;
-            isSorting = true;
-            const statusText = document.getElementById('sort-status-text');
-            const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-            for (let i = 1; i < cargoList.length; i++) {
-                let key = cargoList[i];
-                let j = i - 1;
-                if (statusText) statusText.textContent = `抽取貨物 #${key.id} (${key.weight}kg) 向前比較插入...`;
-                renderSortBars(i, i - 1);
-                await sleep(500);
-
-                while (j >= 0 && cargoList[j].weight > key.weight) {
-                    cargoList[j + 1] = cargoList[j];
-                    renderSortBars(j, i);
-                    await sleep(400);
-                    j--;
-                }
-                cargoList[j + 1] = key;
-                renderSortBars(j + 1, i);
-                renderCargoEditor();
-                await sleep(450);
-            }
-
-            renderSortBars(-1, cargoList.length - 1);
-            if (statusText) statusText.textContent = '插入排序完成！貨物已依重量由小到大排列';
-            isSorting = false;
-            renderWarehouseGrid();
-            showToast('貨物進倉插入排序完成！', 'success');
-        }
-
-        // ==================== STEP 3: 貨架狀態與 3D 多層堆疊 ====================
-        const ROWS = 1;
-        const COLS = 5;
-        const MAX_LAYERS = 3;
-        const MAX_WAREHOUSE_CAPACITY = ROWS * COLS * MAX_LAYERS; // 15 件
-        const COL_NAMES = ['A', 'B', 'C', 'D', 'E'];
-        let warehouseGrid = createEmptyGrid();
-        let currentLayerView = 0; // 0 = 全部疊圖, 1~3 = 指定層
-        let manualFifoCounter = 1;
-
-        function createEmptyGrid() {
-            return Array.from({ length: ROWS }, () =>
-                Array.from({ length: COLS }, () => [])
-            );
-        }
-
-        function getPlacedCargoIds() {
-            const ids = new Set();
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    warehouseGrid[r][c].forEach(item => ids.add(item.id));
-                }
-            }
-            return ids;
-        }
-
-        function getPendingCargosForGrid() {
-            const placedIds = getPlacedCargoIds();
-            return cargoList.filter(c => !placedIds.has(c.id));
-        }
-
-        function syncGridWithCargoList() {
-            const validMap = new Map(cargoList.map(c => [c.id, c]));
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    warehouseGrid[r][c] = warehouseGrid[r][c]
-                        .filter(item => validMap.has(item.id))
-                        .map(item => {
-                            const latest = validMap.get(item.id);
-                            return { ...item, weight: latest.weight, urgent: latest.urgent };
-                        });
-                }
-            }
-        }
-
-        function setGridLayerView(layer) {
-            currentLayerView = layer;
-            document.querySelectorAll('.layer-btn').forEach(btn => {
-                const l = parseInt(btn.dataset.layer, 10);
-                if (l === layer) {
-                    btn.className = 'layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950';
-                } else {
-                    btn.className = 'layer-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300';
-                }
-            });
-            renderWarehouseGrid();
-        }
-
-        function autoStackCargos(silent = false) {
-            if (cargoList.length === 0) {
-                if (!silent) showToast('Step 2 貨物清單為空，請先新增貨物！', 'warn');
-                return;
-            }
-            warehouseGrid = createEmptyGrid();
-            let cargoIdx = 0;
-            let fifoSeq = 1;
-
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    while (warehouseGrid[r][c].length < MAX_LAYERS && cargoIdx < cargoList.length) {
-                        const src = cargoList[cargoIdx++];
-                        warehouseGrid[r][c].push({
-                            ...src,
-                            fifoSeq: fifoSeq++
-                        });
-                    }
-                }
-            }
-            manualFifoCounter = fifoSeq;
-            renderWarehouseGrid();
-            if (!silent) showToast(`已從左到右、從下到上自動堆疊 ${fifoSeq - 1} 件貨物！`, 'success');
-        }
-
-        function loadNotebookGridPreset() {
-            if (cargoList.length === 0) {
-                showToast('Step 2 貨物清單為空，請先新增貨物！', 'warn');
-                return;
-            }
-            warehouseGrid = createEmptyGrid();
-            const presetCoords = [
-                { r: 0, c: 0 }, // 1A
-                { r: 0, c: 2 }, // 1C
-                { r: 0, c: 1 }, // 1B
-                { r: 0, c: 4 }, // 1E
-                { r: 0, c: 4 }  // 1E 第2層
-            ];
-            let fifoSeq = 1;
-            const placeLimit = Math.min(presetCoords.length, cargoList.length);
-            for (let i = 0; i < placeLimit; i++) {
-                const { r, c } = presetCoords[i];
-                if (warehouseGrid[r][c].length < MAX_LAYERS) {
-                    warehouseGrid[r][c].push({
-                        ...cargoList[i],
-                        fifoSeq: fifoSeq++
-                    });
-                }
-            }
-            manualFifoCounter = fifoSeq;
-            renderWarehouseGrid();
-            showToast(`已依 1 列分散位置放入前 ${placeLimit} 件 Step 2 貨物`, 'info');
-        }
-
-        function clearWarehouseGrid() {
-            warehouseGrid = createEmptyGrid();
-            manualFifoCounter = 1;
-            renderWarehouseGrid();
-            showToast('已清空所有貨架格子', 'info');
-        }
-
-        function handleGridCellClick(r, c) {
-            const stack = warehouseGrid[r][c];
-            const pending = getPendingCargosForGrid();
-
-            if (pending.length === 0) {
-                showToast('Step 2 設定的所有貨物皆已放入貨架（若要新增請回 Step 2）！', 'warn');
-                return;
-            }
-            if (stack.length >= MAX_LAYERS) {
-                showToast(`格子 ${r + 1}${COL_NAMES[c]} 已達 3 層堆疊上限！`, 'warn');
-                return;
-            }
-
-            const nextCargo = pending[0];
-            stack.push({
-                ...nextCargo,
-                fifoSeq: manualFifoCounter++
-            });
-            renderWarehouseGrid();
-        }
-
-        function handleGridCellRightClick(e, r, c) {
-            e.preventDefault();
-            const stack = warehouseGrid[r][c];
-            if (stack.length === 0) return;
-            const removed = stack.pop();
-            renderWarehouseGrid();
-            showToast(`已從 ${r + 1}${COL_NAMES[c]} 移回貨物 #${removed.id} 至待入庫清單`, 'info');
-        }
-
-        function renderWarehouseGrid() {
-            syncGridWithCargoList();
-            const placedIds = getPlacedCargoIds();
-            const pending = getPendingCargosForGrid();
-
-            const capBadge = document.getElementById('grid-capacity-badge');
-            if (capBadge) {
-                capBadge.textContent = `已上架：${placedIds.size} / ${MAX_WAREHOUSE_CAPACITY} 件 (Step 2 共 ${cargoList.length} 件)`;
-            }
-
-            const pendingContainer = document.getElementById('step3-pending-cargos');
-            if (pendingContainer) {
-                if (pending.length === 0) {
-                    pendingContainer.innerHTML = '<span class="text-xs text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Step 2 設定的所有貨物皆已全數放入貨架！</span>';
-                } else {
-                    pendingContainer.innerHTML = pending.map((c, idx) => `
-                        <div class="px-2.5 py-1.5 rounded-lg border ${idx === 0 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 ring-1 ring-cyan-400/50' : 'bg-slate-900 border-slate-700 text-slate-300'} text-xs font-bold flex items-center gap-1.5">
-                            <span>${idx === 0 ? '👉 下一件：' : ''}#${c.id}</span>
-                            <span class="text-white">${c.weight}kg</span>
-                            ${c.urgent ? '<span class="text-rose-400">🔥急</span>' : ''}
-                        </div>
-                    `).join('');
-                }
-            }
-
-            const gridContainer = document.getElementById('warehouse-grid-container');
-            if (gridContainer) {
-                let html = `
-                    <div class="grid grid-cols-6 gap-2 text-center text-xs font-extrabold text-cyan-400 pb-1">
-                        <div>列 \\ 欄</div>
-                        ${COL_NAMES.map(col => `<div>${col}</div>`).join('')}
-                    </div>
-                `;
-
-                for (let r = 0; r < ROWS; r++) {
-                    html += `<div class="grid grid-cols-6 gap-2 items-stretch">`;
-                    html += `<div class="flex items-center justify-center font-extrabold text-xs text-slate-400 bg-slate-900/60 rounded-xl border border-slate-800/80">第 ${r + 1} 列</div>`;
-
-                    for (let c = 0; c < COLS; c++) {
-                        const stack = warehouseGrid[r][c];
-                        const count = stack.length;
-                        let cellContent = '';
-                        let borderClass = 'border-slate-800 bg-slate-900/60 hover:border-cyan-500/60';
-
-                        if (currentLayerView === 0) {
-                            if (count > 0) {
-                                borderClass = 'border-cyan-500/50 bg-slate-900 hover:border-cyan-400';
-                                cellContent = `<div class="space-y-1 w-full mt-3">` +
-                                    [...stack].reverse().map((item, revIdx) => {
-                                        const layerNum = count - revIdx;
-                                        return `
-                                            <div class="px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between ${item.urgent ? 'bg-rose-500/25 text-rose-200 border border-rose-500/40' : 'bg-cyan-500/20 text-cyan-200'}">
-                                                <span>L${layerNum}:#${item.id}${item.urgent ? '🔥' : ''}</span>
-                                                <span>${item.weight}k</span>
-                                            </div>
-                                        `;
-                                    }).join('') + `</div>`;
-                            } else {
-                                cellContent = `<span class="text-[11px] text-slate-600 font-bold mt-2">空位</span>`;
-                            }
-                        } else {
-                            const item = stack[currentLayerView - 1];
-                            if (item) {
-                                borderClass = item.urgent
-                                    ? 'border-rose-500/70 bg-rose-950/30 hover:border-rose-400'
-                                    : 'border-cyan-500/70 bg-cyan-950/30 hover:border-cyan-400';
-                                cellContent = `
-                                    <div class="text-center mt-3">
-                                        <div class="text-xs font-black text-white">#${item.id} ${item.urgent ? '🔥' : ''}</div>
-                                        <div class="text-[11px] font-bold text-cyan-300">${item.weight} kg</div>
-                                    </div>
-                                `;
-                            } else {
-                                cellContent = `<span class="text-[11px] text-slate-600 font-bold mt-3">第${currentLayerView}層空</span>`;
-                            }
-                        }
-
-                        html += `
-                            <div onclick="handleGridCellClick(${r}, ${c})" oncontextmenu="handleGridCellRightClick(event, ${r}, ${c})"
-                                class="relative cursor-pointer min-h-[84px] p-2 rounded-xl border ${borderClass} transition flex flex-col items-center justify-center select-none">
-                                <span class="absolute top-1 left-1.5 text-[10px] font-mono text-slate-500">${r + 1}${COL_NAMES[c]}</span>
-                                <span class="absolute top-1 right-1.5 text-[10px] font-bold ${count === MAX_LAYERS ? 'text-amber-400' : 'text-slate-400'}">${count}/3</span>
-                                ${cellContent}
-                            </div>
-                        `;
-                    }
-                    html += `</div>`;
-                }
-                gridContainer.innerHTML = html;
-            }
-
-            const emptyOutputEl = document.getElementById('empty-slots-output');
-            if (emptyOutputEl) {
-                emptyOutputEl.innerHTML = COL_NAMES.map((colName, c) => {
-                    const stackLen = warehouseGrid[0][c].length;
-                    const emptyLayers = [];
-                    for (let z = stackLen + 1; z <= MAX_LAYERS; z++) {
-                        emptyLayers.push(`第${z}層`);
-                    }
-                    return `
-                        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
-                            <span class="font-bold text-cyan-400">1${colName} 格剩餘空間 =</span>
-                            <span class="text-emerald-300 font-bold">${emptyLayers.length > 0 ? emptyLayers.join(', ') : '已滿 (3/3層)'}</span>
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        // ==================== STEP 4: 河內之塔最小搬運 ====================
-        let hanoiTowers = { A: [], B: [], C: [] };
-        let hanoiMoves = [];
-        let hanoiTimer = null;
-        let hanoiStepIdx = 0;
-
-        function generateHanoiMoves(n, from, to, aux, result) {
-            if (n === 0) return;
-            generateHanoiMoves(n - 1, from, aux, to, result);
-            result.push({ disk: n, from, to });
-            generateHanoiMoves(n - 1, aux, to, from, result);
-        }
-
-        function resetHanoiAnimation() {
-            if (hanoiTimer) {
-                clearInterval(hanoiTimer);
-                hanoiTimer = null;
-            }
-            const select = document.getElementById('hanoi-disk-count');
-            const n = select ? parseInt(select.value, 10) : 3;
-            hanoiTowers = { A: [], B: [], C: [] };
-            for (let i = n; i >= 1; i--) {
-                hanoiTowers.A.push(i);
-            }
-            hanoiMoves = [];
-            generateHanoiMoves(n, 'A', 'C', 'B', hanoiMoves);
-            hanoiStepIdx = 0;
-
-            const counter = document.getElementById('hanoi-step-counter');
-            if (counter) counter.textContent = `目前步數：0 / 最小搬運量：${hanoiMoves.length} 步`;
-
-            const logList = document.getElementById('hanoi-log-list');
-            if (logList) logList.innerHTML = '<div class="text-slate-500">點擊「開始最小搬運動畫」檢視詳細移動過程...</div>';
-
-            renderHanoiTowers(n);
-        }
-
-        function renderHanoiTowers(maxN) {
-            const container = document.getElementById('hanoi-towers-container');
-            if (!container) return;
-            const towerNames = [
-                { key: 'A', label: 'A 區 (來源貨堆)', color: 'text-cyan-400' },
-                { key: 'B', label: 'B 區 (中繼暫存)', color: 'text-amber-400' },
-                { key: 'C', label: 'C 區 (目標揀貨區)', color: 'text-emerald-400' }
-            ];
-            const diskColors = ['bg-cyan-400', 'bg-blue-400', 'bg-indigo-400', 'bg-purple-400', 'bg-rose-400'];
-
-            container.innerHTML = towerNames.map(t => {
-                const disks = hanoiTowers[t.key];
-                return `
-                    <div class="flex flex-col items-center justify-end h-full">
-                        <div class="flex-1 w-full flex flex-col-reverse items-center justify-start gap-1.5 pb-2">
-                            ${disks.map(d => {
-                                const widthPct = 35 + Math.round((d / maxN) * 60);
-                                const bg = diskColors[(d - 1) % diskColors.length];
-                                return `
-                                    <div style="width: ${widthPct}%" class="h-7 ${bg} rounded-lg flex items-center justify-center text-xs font-black text-slate-950 shadow transition-all">
-                                        貨品 #${d}
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                        <div class="w-full h-1.5 bg-slate-700 rounded-full"></div>
-                        <div class="text-xs font-bold ${t.color} mt-2">${t.label}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function startHanoiAnimation() {
-            if (hanoiTimer) return;
-            const select = document.getElementById('hanoi-disk-count');
-            const n = select ? parseInt(select.value, 10) : 3;
-            if (hanoiStepIdx >= hanoiMoves.length) {
-                resetHanoiAnimation();
-            }
-            const logList = document.getElementById('hanoi-log-list');
-            if (logList && hanoiStepIdx === 0) logList.innerHTML = '';
-
-            hanoiTimer = setInterval(() => {
-                if (hanoiStepIdx >= hanoiMoves.length) {
-                    clearInterval(hanoiTimer);
-                    hanoiTimer = null;
-                    showToast(`揀貨搬運完成！最小總搬運量為 ${hanoiMoves.length} 步`, 'success');
-                    return;
-                }
-                const move = hanoiMoves[hanoiStepIdx++];
-                const disk = hanoiTowers[move.from].pop();
-                hanoiTowers[move.to].push(disk);
-                renderHanoiTowers(n);
-
-                const counter = document.getElementById('hanoi-step-counter');
-                if (counter) counter.textContent = `目前步數：${hanoiStepIdx} / 最小搬運量：${hanoiMoves.length} 步`;
-
-                if (logList) {
-                    const row = document.createElement('div');
-                    row.className = 'bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg';
-                    row.innerHTML = `<span class="text-cyan-400 font-bold">第 ${hanoiStepIdx} 步：</span>貨品 #${move.disk} 從 <span class="text-amber-300">${move.from} 區</span> → <span class="text-emerald-300">${move.to} 區</span>`;
-                    logList.appendChild(row);
-                    logList.scrollTop = logList.scrollHeight;
-                }
-            }, 520);
-        }
-
-        // ==================== STEP 5: 倉內導航 (淹水迷宮 BFS 最短路徑) ====================
-        const MAZE_SIZE = 8;
-        let mazeObstacles = new Set();
-        let mazePath = [];
-
-        function setDefaultFloodMaze() {
-            mazeObstacles = new Set([
-                '1,1', '2,1', '3,1',
-                '0,6', '0,7', '1,6', '1,7',
-                '4,4', '5,4', '5,5',
-                '6,2', '7,2'
-            ]);
-            findShortestMazePath();
-        }
-
-        function clearFloodMaze() {
-            mazeObstacles.clear();
-            findShortestMazePath();
-        }
-
-        function toggleMazeCell(r, c) {
-            if ((r === 0 && c === 0) || (r === MAZE_SIZE - 1 && c === MAZE_SIZE - 1)) {
-                showToast('起點與終點不可設為淹水障礙！', 'warn');
-                return;
-            }
-            const key = `${r},${c}`;
-            if (mazeObstacles.has(key)) mazeObstacles.delete(key);
-            else mazeObstacles.add(key);
-            findShortestMazePath();
-        }
-
-        function findShortestMazePath() {
-            const queue = [[0, 0, ['0,0']]];
-            const visited = new Set(['0,0']);
-            const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-            let found = null;
-
-            while (queue.length > 0) {
-                const [r, c, path] = queue.shift();
-                if (r === MAZE_SIZE - 1 && c === MAZE_SIZE - 1) {
-                    found = path;
-                    break;
-                }
-                for (const [dr, dc] of dirs) {
-                    const nr = r + dr;
-                    const nc = c + dc;
-                    const key = `${nr},${nc}`;
-                    if (nr >= 0 && nr < MAZE_SIZE && nc >= 0 && nc < MAZE_SIZE && !visited.has(key) && !mazeObstacles.has(key)) {
-                        visited.add(key);
-                        queue.push([nr, nc, [...path, key]]);
-                    }
-                }
-            }
-
-            mazePath = found || [];
-            const resText = document.getElementById('maze-result-text');
-            if (resText) {
-                if (found) {
-                    resText.textContent = `已找到最短安全路徑，共需移動 ${found.length - 1} 步！`;
-                    resText.className = 'text-sm font-extrabold text-emerald-300';
-                } else {
-                    resText.textContent = '警告：所有路線皆被淹水阻斷，無法抵達終點！';
-                    resText.className = 'text-sm font-extrabold text-rose-400';
-                }
-            }
-            renderMazeGrid();
-        }
-
-        function renderMazeGrid() {
-            const container = document.getElementById('maze-grid-container');
-            if (!container) return;
-            const pathSet = new Set(mazePath);
-            let html = '';
-
-            for (let r = 0; r < MAZE_SIZE; r++) {
-                for (let c = 0; c < MAZE_SIZE; c++) {
-                    const key = `${r},${c}`;
-                    const isStart = (r === 0 && c === 0);
-                    const isEnd = (r === MAZE_SIZE - 1 && c === MAZE_SIZE - 1);
-                    const isObs = mazeObstacles.has(key);
-                    const isPath = pathSet.has(key);
-
-                    let cellClass = 'bg-slate-900 border-slate-800 hover:border-cyan-500/50';
-                    let label = '';
-
-                    if (isStart) {
-                        cellClass = 'bg-emerald-500 border-emerald-300 text-slate-950 font-black';
-                        label = '起';
-                    } else if (isEnd) {
-                        cellClass = 'bg-rose-500 border-rose-300 text-white font-black';
-                        label = '終';
-                    } else if (isObs) {
-                        cellClass = 'bg-blue-600/80 border-blue-400 text-blue-100';
-                        label = '<i class="fa-solid fa-water text-xs"></i>';
-                    } else if (isPath) {
-                        cellClass = 'bg-amber-400 border-amber-200 text-slate-950 font-bold';
-                        label = '•';
-                    }
-
-                    html += `
-                        <div onclick="toggleMazeCell(${r}, ${c})" class="maze-cell cursor-pointer rounded-lg border ${cellClass} flex items-center justify-center text-xs select-none">
-                            ${label}
-                        </div>
-                    `;
-                }
-            }
-            container.innerHTML = html;
-        }
-
-        // ==================== STEP 6: 急件優先出庫 (Heap + 總搬運次數) ====================
-        let simGrid = [];
-        let simBuffer = [];
-        let simOutboundList = [];
-        let simMoveCount = 0;
-
-        function initStep6Simulation() {
-            syncGridWithCargoList();
-            const placedCount = getPlacedCargoIds().size;
-            if (placedCount === 0 && cargoList.length > 0) {
-                autoStackCargos(true);
-            }
-
-            simGrid = warehouseGrid.map(row =>
-                row.map(stack => stack.map(item => ({ ...item })))
-            );
-            simBuffer = [];
-            simOutboundList = [];
-            simMoveCount = 0;
-
-            const logEl = document.getElementById('sim-log-container');
-            if (logEl) {
-                logEl.innerHTML = '<div class="text-slate-400">已同步 Step 3 貨架配置與急件標籤，點擊上方按鈕開始出庫模擬...</div>';
-            }
-            renderStep6UI();
-        }
-
-        function getAllRemainingSimCargos() {
-            const list = [];
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    simGrid[r][c].forEach((item, layerIdx) => {
-                        list.push({ item, r, c, layerIdx });
-                    });
-                }
-            }
-            return list;
-        }
-
-        function getNextTargetCargo() {
-            const remaining = getAllRemainingSimCargos();
-            if (remaining.length === 0) return null;
-            remaining.sort((a, b) => {
-                if (a.item.urgent !== b.item.urgent) {
-                    return a.item.urgent ? -1 : 1;
-                }
-                return a.item.fifoSeq - b.item.fifoSeq;
-            });
-            return remaining[0];
-        }
-
-        function appendSimLog(htmlText) {
-            const logEl = document.getElementById('sim-log-container');
-            if (!logEl) return;
-            const entry = document.createElement('div');
-            entry.className = 'bg-slate-950/80 border border-slate-800/90 px-2.5 py-1.5 rounded-lg leading-relaxed';
-            entry.innerHTML = htmlText;
-            logEl.appendChild(entry);
-            logEl.scrollTop = logEl.scrollHeight;
-        }
-
-        function stepOutboundSimulation() {
-            const target = getNextTargetCargo();
-            if (!target) {
-                showToast('所有貨架貨物皆已出庫完成！', 'info');
-                return false;
-            }
-
-            const { item, r, c } = target;
-            const stack = simGrid[r][c];
-            const cellLabel = `${r + 1}${COL_NAMES[c]}`;
-            const tempMoved = [];
-
-            // 1. 若目標貨物上方有遮擋貨物，先逐一移至暫存區 (+1 搬運次數)
-            while (stack.length > 0 && stack[stack.length - 1].id !== item.id) {
-                const blocker = stack.pop();
-                simBuffer.push(blocker);
-                tempMoved.push(blocker);
-                simMoveCount++;
-                appendSimLog(`<span class="text-amber-400 font-bold">[暫存移走 +1]</span> 為取出 <span class="text-white">#${item.id}</span>，將 ${cellLabel} 上層貨物 <span class="text-cyan-300">#${blocker.id}</span> 移至暫存區（總搬運：${simMoveCount} 次）`);
-            }
-
-            // 2. 取出目標貨物出庫
-            const shipped = stack.pop();
-            simOutboundList.push(shipped);
-            appendSimLog(`<span class="text-emerald-400 font-bold">[正式出庫]</span> 貨物 <span class="text-white font-bold">#${shipped.id} (${shipped.weight}kg)</span> ${shipped.urgent ? '<span class="text-rose-400 font-bold">[急件優先]</span>' : '[FIFO順序]'} 已從 ${cellLabel} 出庫！`);
-
-            // 3. 將暫存區貨物放回原貨架 (+1 搬運次數)
-            while (tempMoved.length > 0) {
-                const returnedItem = tempMoved.pop();
-                const bufIdx = simBuffer.findIndex(b => b.id === returnedItem.id);
-                if (bufIdx !== -1) simBuffer.splice(bufIdx, 1);
-                stack.push(returnedItem);
-                simMoveCount++;
-                appendSimLog(`<span class="text-sky-400 font-bold">[暫存歸位 +1]</span> 將暫存貨物 <span class="text-cyan-300">#${returnedItem.id}</span> 放回原貨架 ${cellLabel}（總搬運：${simMoveCount} 次）`);
-            }
-
-            renderStep6UI();
-            return true;
-        }
-
-        function runFullOutboundSimulation() {
-            let count = 0;
-            while (stepOutboundSimulation()) {
-                count++;
-                if (count > 100) break;
-            }
-            if (count > 0) {
-                showToast(`已完成全部 ${count} 件貨物出庫！總共搬運 ${simMoveCount} 次`, 'success');
-            }
-        }
-
-        function renderStep6UI() {
-            const remaining = getAllRemainingSimCargos();
-            const nextTarget = getNextTargetCargo();
-
-            const remEl = document.getElementById('sim-remaining-count');
-            const compEl = document.getElementById('sim-completed-count');
-            const moveEl = document.getElementById('sim-move-count');
-            const bufEl = document.getElementById('sim-buffer-count');
-
-            if (remEl) remEl.textContent = `${remaining.length} 件`;
-            if (compEl) compEl.textContent = `${simOutboundList.length} 件`;
-            if (moveEl) moveEl.textContent = `${simMoveCount} 次`;
-            if (bufEl) bufEl.textContent = `${simBuffer.length} 件 (無上限)`;
-
-            const gridEl = document.getElementById('sim-warehouse-grid');
-            if (gridEl) {
-                let html = '';
-                for (let r = 0; r < ROWS; r++) {
-                    for (let c = 0; c < COLS; c++) {
-                        const stack = simGrid[r][c];
-                        const hasTarget = nextTarget && nextTarget.r === r && nextTarget.c === c;
-                        html += `
-                            <div class="p-2 rounded-xl border ${hasTarget ? 'border-amber-400 bg-amber-950/20' : 'border-slate-800 bg-slate-900/70'} min-h-[78px] flex flex-col justify-between">
-                                <div class="text-[10px] font-mono text-slate-500 flex justify-between">
-                                    <span>${r + 1}${COL_NAMES[c]}</span>
-                                    <span>${stack.length}/3</span>
-                                </div>
-                                <div class="space-y-1 mt-1">
-                                    ${stack.length === 0
-                                        ? '<div class="text-[10px] text-slate-600 text-center py-2">空</div>'
-                                        : [...stack].reverse().map(item => {
-                                            const isTargetItem = nextTarget && nextTarget.item.id === item.id;
-                                            return `
-                                                <div class="px-1 py-0.5 rounded text-[10px] font-bold flex justify-between ${isTargetItem ? 'bg-amber-400 text-slate-950' : (item.urgent ? 'bg-rose-500/25 text-rose-200' : 'bg-cyan-500/20 text-cyan-200')}">
-                                                    <span>#${item.id}${item.urgent ? '🔥' : ''}</span>
-                                                    <span>${item.weight}k</span>
-                                                </div>
-                                            `;
-                                        }).join('')
-                                    }
-                                </div>
-                            </div>
-                        `;
-                    }
-                }
-                gridEl.innerHTML = html;
-            }
-
-            const bufZone = document.getElementById('sim-buffer-zone');
-            if (bufZone) {
-                if (simBuffer.length === 0) {
-                    bufZone.innerHTML = '<span class="text-xs text-slate-500">目前無暫存貨物</span>';
-                } else {
-                    bufZone.innerHTML = simBuffer.map(b => `
-                        <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold">
-                            #${b.id} (${b.weight}kg)
-                        </span>
-                    `).join('');
-                }
-            }
-
-            const seqEl = document.getElementById('sim-outbound-sequence');
-            if (seqEl) {
-                if (simOutboundList.length === 0) {
-                    seqEl.innerHTML = '<span class="text-xs text-slate-500">尚未出庫任何貨物</span>';
-                } else {
-                    seqEl.innerHTML = simOutboundList.map((item, idx) => `
-                        <span class="px-2.5 py-1 rounded-lg ${item.urgent ? 'bg-rose-500/20 border border-rose-500/50 text-rose-200' : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200'} text-xs font-bold">
-                            ${idx + 1}. #${item.id}${item.urgent ? '🔥' : ''} (${item.weight}kg)
-                        </span>
-                    `).join('<span class="text-slate-600 self-center">→</span>');
-                }
-            }
-        }
-
-        // ==================== STEP 7: 出貨裝載分配 (FIFO 裝車) ====================
-        let fifoOrders = [];
-        let nextCustomOrderId = 101;
-
-        function getOrderedCargosForTruck() {
-            // 若 Step 6 已執行出庫且包含所有貨物，優先沿用實際出庫順序
-            if (simOutboundList.length > 0 && simOutboundList.length === cargoList.length) {
-                return simOutboundList.map(item => ({
-                    label: `#${item.id}`,
-                    weight: item.weight,
-                    urgent: item.urgent
-                }));
-            }
-            // 否則依急件優先 + Step 2 順序排列，確保 Step 2 新增的貨物一定出現
-            const sorted = [...cargoList].sort((a, b) => {
-                if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
-                return a.id - b.id;
-            });
-            return sorted.map(item => ({
-                label: `#${item.id}`,
-                weight: item.weight,
-                urgent: item.urgent
-            }));
-        }
-
-        function syncOutboundToTruckOrders(silent = false) {
-            fifoOrders = getOrderedCargosForTruck();
-            calculateTruckLoading();
-            if (!silent) {
-                showToast(`已同步 ${fifoOrders.length} 件貨物至貨車裝載佇列！`, 'success');
-            }
-        }
-
-        function addFifoOrder() {
-            const input = document.getElementById('new-order-weight');
-            const slider = document.getElementById('truck-capacity-slider');
-            const maxCap = slider ? (parseInt(slider.value, 10) || 10) : 10;
-            const val = input ? Math.max(1, parseInt(input.value, 10) || 4) : 4;
-            if (val > maxCap) {
-                showToast(`單筆訂單重量 (${val}kg) 不可超過單車最大載重 (${maxCap}kg)！`, 'warn');
-                return;
-            }
-            fifoOrders.push({
-                label: `加單#${nextCustomOrderId++}`,
-                weight: val,
-                urgent: false
-            });
-            calculateTruckLoading();
-        }
-
-        function resetFifoOrders() {
-            fifoOrders = [
-                { label: '範例1', weight: 6, urgent: false },
-                { label: '範例2', weight: 3, urgent: false },
-                { label: '範例3', weight: 4, urgent: false },
-                { label: '範例4', weight: 2, urgent: false },
-                { label: '範例5', weight: 3, urgent: false }
-            ];
-            const slider = document.getElementById('truck-capacity-slider');
-            if (slider) slider.value = 10;
-            calculateTruckLoading();
-        }
-
-        function calculateTruckLoading() {
-            const slider = document.getElementById('truck-capacity-slider');
-            const maxCap = slider ? (parseInt(slider.value, 10) || 10) : 10;
-            const capDisplay = document.getElementById('truck-capacity-display');
-            if (capDisplay) capDisplay.textContent = `${maxCap} kg`;
-
-            const queueContainer = document.getElementById('fifo-queue-container');
-            if (queueContainer) {
-                if (fifoOrders.length === 0) {
-                    queueContainer.innerHTML = '<span class="text-xs text-slate-500">目前無待上貨貨物</span>';
-                } else {
-                    queueContainer.innerHTML = fifoOrders.map(item => `
-                        <div class="px-3 py-2 rounded-xl bg-slate-900 border ${item.urgent ? 'border-rose-500/60' : 'border-slate-700'} text-xs font-bold flex items-center gap-1.5">
-                            <span class="${item.urgent ? 'text-rose-400' : 'text-cyan-400'} font-mono">${item.label}${item.urgent ? '🔥' : ''}:</span>
-                            <span class="text-white">${item.weight} kg</span>
-                        </div>
-                    `).join('<i class="fa-solid fa-arrow-right text-slate-600 text-xs"></i>');
-                }
-            }
-
-            const trucks = [];
-            let currentTruck = { orders: [], totalWeight: 0 };
-
-            fifoOrders.forEach(item => {
-                const w = item.weight;
-                if (w > maxCap) {
-                    if (currentTruck.orders.length > 0) {
-                        trucks.push(currentTruck);
-                        currentTruck = { orders: [], totalWeight: 0 };
-                    }
-                    trucks.push({ orders: [item], totalWeight: w, overweight: true });
-                } else if (currentTruck.totalWeight + w <= maxCap) {
-                    currentTruck.orders.push(item);
-                    currentTruck.totalWeight += w;
-                } else {
-                    trucks.push(currentTruck);
-                    currentTruck = { orders: [item], totalWeight: w };
-                }
-            });
-            if (currentTruck.orders.length > 0) {
-                trucks.push(currentTruck);
-            }
-
-            const trucksCountEl = document.getElementById('total-trucks-count');
-            if (trucksCountEl) trucksCountEl.textContent = `${trucks.length} 台`;
-
-            const trucksContainer = document.getElementById('trucks-result-container');
-            if (trucksContainer) {
-                trucksContainer.innerHTML = trucks.map((t, tIdx) => {
-                    const loadPct = Math.min(100, Math.round((t.totalWeight / maxCap) * 100));
-                    return `
-                        <div class="bg-slate-900 border ${t.overweight ? 'border-rose-500' : 'border-slate-800'} rounded-xl p-4 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-cyan-400"><i class="fa-solid fa-truck mr-1.5"></i>第 ${tIdx + 1} 台貨車</span>
-                                <span class="text-xs font-mono font-bold ${t.overweight ? 'text-rose-400' : 'text-emerald-400'}">
-                                    載重：${t.totalWeight} / ${maxCap} kg ${t.overweight ? '(單筆超重!)' : ''}
-                                </span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
-                                <div style="width: ${loadPct}%" class="h-full ${t.overweight ? 'bg-rose-500' : 'bg-gradient-to-r from-cyan-400 to-emerald-400'}"></div>
-                            </div>
-                            <div class="flex flex-wrap gap-2 pt-1">
-                                ${t.orders.map(o => `
-                                    <span class="px-2.5 py-1 rounded-lg ${o.urgent ? 'bg-rose-500/20 border border-rose-500/50 text-rose-200' : 'bg-cyan-500/15 border border-cyan-500/40 text-cyan-200'} text-xs font-bold">
-                                        ${o.label}${o.urgent ? '🔥' : ''} (${o.weight}kg)
-                                    </span>
-                                `).join('')}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        // ==================== 初始化所有步驟 ====================
-        function initAllModules() {
-            renderTreeNodes();
-            runTreeTraversal('preorder');
-            renderCargoEditor();
-            renderSortBars();
-            renderWarehouseGrid();
-            resetHanoiAnimation();
-            setDefaultFloodMaze();
-            initStep6Simulation();
-            syncOutboundToTruckOrders(true);
-            goToStep(1);
-        }
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initAllModules);
-        } else {
-            initAllModules();
-        }
-    </script>
-</body>
-</html>
+                <!-- 右側：8x8 倉內積水安全通行地圖 -->
+                <div id="safety-maze-col" class="lg:col-span-7 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-
