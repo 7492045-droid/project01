@@ -450,13 +450,13 @@
         <section id="panel-picking" class="tab-panel space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
                 <div>
-                    <div class="text-[11px] tracking-widest text-rose-700 uppercase">Emergency Evacuation • Hanoi Stack</div>
+                    <div class="text-[11px] tracking-widest text-rose-700 uppercase">Emergency Evacuation • Carton Stacking</div>
                     <h2 class="text-xl font-medium text-slate-800 tracking-wide mt-0.5">緊急搶救移倉（1F 受災貨架 → 緊急防水棧板 → 2F 乾燥安全避難區）</h2>
-                    <p class="text-xs text-slate-500 font-light mt-1">當地面積水逼近低窪貨架時，依最小搬運次數與「重貨在下、輕貨在上」防壓原則自動轉移至 2F 乾燥安全避難區。</p>
+                    <p class="text-xs text-slate-500 font-light mt-1">切換下方受災貨架即可即時檢視該貨架上的實體紙箱堆疊（大箱重貨在下、小箱輕貨在上），並透過中繼防水棧板逐箱安全搬移至 2F 避難區。</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button onclick="executeSinglePickingMove()" id="btn-picking-step" class="px-3.5 py-1.5 rounded border border-[#2f7a78]/40 text-[#2f7a78] hover:bg-[#eef6f5] text-xs font-medium transition">
-                        單步自動移倉
+                        單步搬移紙箱
                     </button>
                     <button onclick="executeAllPickingMoves()" id="btn-picking-auto" class="px-4 py-1.5 rounded bg-[#2f7a78] hover:bg-[#266563] text-white text-xs font-medium transition">
                         一鍵移至 2F 安全區
@@ -467,31 +467,37 @@
                 </div>
             </div>
 
-            <!-- 來源受災貨架選擇列 -->
+            <!-- 來源受災貨架選擇列（即時同步第 3 步防汛貨架上的實際物資） -->
             <div class="bg-[#fafbfc] border border-slate-200/80 rounded-md p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                 <div>
-                    <label class="block text-xs text-slate-600 mb-1">選擇 1F 低窪受災需搶救的貨架：</label>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">選擇 1F 低窪受災需搶救的貨架：</label>
                     <select id="picking-source-col" onchange="computeImmediatePickingPlan()" class="w-full px-3 py-1.5 rounded bg-white border border-slate-200 text-xs text-slate-800">
                         <option value="0">1A 貨架</option>
                         <option value="1">1B 貨架</option>
                         <option value="2">1C 貨架</option>
                         <option value="3">1D 貨架</option>
-                        <option value="4" selected>1E 貨架 (積水高風險)</option>
+                        <option value="4" selected>1E 貨架</option>
                     </select>
                 </div>
-                <div class="bg-white border border-slate-200 rounded px-3.5 py-2">
-                    <div class="text-[11px] text-amber-700">中繼緩衝區（墊高防潮）</div>
-                    <div class="text-xs font-medium text-slate-800 mt-0.5">緊急防水棧板 (Buffer)</div>
+                <div class="bg-white border border-slate-200 rounded px-3.5 py-2 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] text-amber-700">中繼緩衝區（防潮木棧板）</div>
+                        <div class="text-xs font-medium text-slate-800 mt-0.5">緊急防水棧板 (Buffer)</div>
+                    </div>
+                    <i class="fa-solid fa-pallet text-amber-600/70 text-base"></i>
                 </div>
-                <div class="bg-white border border-slate-200 rounded px-3.5 py-2">
-                    <div class="text-[11px] text-[#2f7a78]">最終避難目的地（高架安全倉）</div>
-                    <div class="text-xs font-medium text-slate-800 mt-0.5">2F 乾燥安全避難區 (Safe Zone)</div>
+                <div class="bg-white border border-slate-200 rounded px-3.5 py-2 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] text-[#2f7a78]">最終避難目的地（高架安全倉）</div>
+                        <div class="text-xs font-medium text-slate-800 mt-0.5">2F 乾燥安全避難區 (Safe Zone)</div>
+                    </div>
+                    <i class="fa-solid fa-shield-heart text-[#2f7a78]/70 text-base"></i>
                 </div>
             </div>
 
-            <!-- 即時三區堆疊視覺狀態 -->
-            <div id="picking-live-towers" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <!-- 動態顯示 -->
+            <!-- 即時三區紙箱堆疊與固定底盤視覺舞台 -->
+            <div id="picking-live-towers" class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <!-- 動態顯示三座底盤與紙箱堆疊 -->
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1278,6 +1284,7 @@
             selectedCargoForShelf = null;
             saveState();
             renderShelfGrid();
+            computeImmediatePickingPlan();
             showToast(`已依「重貨在下、輕貨在上」防壓原則自動上架 ${placedCount} 件物資`, 'success');
         }
 
@@ -1288,6 +1295,7 @@
             selectedCargoForShelf = null;
             saveState();
             renderShelfGrid();
+            computeImmediatePickingPlan();
             showToast('已將所有貨架物資下架至待上架區', 'info');
         }
 
@@ -1319,6 +1327,7 @@
             selectedCargoForShelf = null;
             saveState();
             renderShelfGrid();
+            computeImmediatePickingPlan();
         }
 
         function handleShelfCellRightClick(e, colIdx) {
@@ -1329,6 +1338,7 @@
             const item = getCargoById(removedId);
             saveState();
             renderShelfGrid();
+            computeImmediatePickingPlan();
             showToast(`已將 #${removedId} ${item?.name || ''} 下架退回待上架區`, 'info');
         }
 
@@ -1360,11 +1370,27 @@
             return appState.emergencySafeStack;
         }
 
+        function syncPickingDropdownLabels() {
+            const srcSelect = document.getElementById('picking-source-col');
+            if (!srcSelect) return;
+            const currentVal = srcSelect.value;
+            srcSelect.innerHTML = COL_NAMES.map((colName, idx) => {
+                const count = appState.shelves[idx].length;
+                const isFlood = isColumnNearFlood(idx);
+                const statusTag = count === 0 ? '空架' : `共 ${count} 箱`;
+                const floodTag = isFlood ? ' • ⚠️積水警戒' : '';
+                return `<option value="${idx}">1${colName} 貨架（${statusTag}${floodTag}）</option>`;
+            }).join('');
+            srcSelect.value = currentVal;
+        }
+
         function computeImmediatePickingPlan() {
             if (pickingAutoTimer) {
                 clearInterval(pickingAutoTimer);
                 pickingAutoTimer = null;
             }
+
+            syncPickingDropdownLabels();
 
             const srcSelect = document.getElementById('picking-source-col');
             if (!srcSelect) return;
@@ -1395,9 +1421,9 @@
             if (statusEl) {
                 const safeCount = (appState.emergencySafeStack || []).length;
                 if (n === 0 && safeCount > 0) {
-                    statusEl.textContent = `目前 ${safeCount} 件救災物資已安全轉移至「2F 乾燥安全避難區」`;
+                    statusEl.textContent = `目前 ${safeCount} 箱救災物資已安全轉移至「2F 乾燥安全避難區」`;
                 } else if (n === 0) {
-                    statusEl.textContent = `1${COL_NAMES[srcCol]} 貨架目前無物資，請選擇其他有物資的受災貨架`;
+                    statusEl.textContent = `1${COL_NAMES[srcCol]} 貨架目前無物資，請先至第 3 步上架或切換其他貨架`;
                 } else {
                     statusEl.textContent = `已規劃 ${pickingPlanSteps.length} 步最小搬運搶救至「2F 乾燥安全避難區」`;
                 }
@@ -1407,58 +1433,107 @@
             renderPickingStepsList(srcCol);
         }
 
+        function renderCartonBoxHtml(item, layerIdx, isTopBox, zoneKey) {
+            // 依重量自動調整紙箱寬度比例（重貨寬箱在下、輕貨窄箱在上，完全符合河內之塔與防壓直觀視覺）
+            const widthPct = Math.min(96, Math.max(66, 62 + item.weight * 3));
+            const cleanName = item.name.replace(/#[A-Z0-9-]+/g, '').trim();
+            const isUrgent = item.urgent;
+
+            // 瓦楞紙箱溫暖牛皮紙色調搭配邊框立體感
+            const boxTheme = isUrgent
+                ? 'bg-[#f6e4d2] border-[#c88a55] text-[#5c3614]'
+                : 'bg-[#f3e7d8] border-[#bfa07a] text-[#4a3723]';
+            const tapeColor = isUrgent ? 'bg-rose-600/80' : 'bg-[#a67c52]/65';
+
+            return `
+                <div style="width: ${widthPct}%;" class="relative mx-auto rounded-xs border-2 ${boxTheme} px-2.5 py-2 shadow-xs transition-all duration-300 select-none">
+                    <!-- 紙箱頂部封箱膠帶視覺 -->
+                    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 ${tapeColor} rounded-b-xs"></div>
+                    <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                        <div class="flex items-center gap-1 min-w-0">
+                            <span class="text-[10px] font-mono font-bold px-1 rounded bg-white/75 text-slate-800 shrink-0">#${item.id}</span>
+                            <span class="text-xs font-medium truncate" title="${item.name}">${cleanName}</span>
+                        </div>
+                        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-white/85 text-slate-800 border border-black/10 shrink-0">
+                            ${item.weight} kg
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] opacity-80 mt-1 border-t border-black/10 pt-0.5">
+                        <span>第 ${layerIdx + 1} 層${isTopBox ? ' • 可搬移頂箱' : ''}</span>
+                        <span>${isUrgent ? '🔥 救災急件' : '一般物資'}</span>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderPickingLiveTowers(srcCol) {
             const container = document.getElementById('picking-live-towers');
             if (!container) return;
+            const isFlood = isColumnNearFlood(srcCol);
             const zones = [
                 {
                     key: 'SHELF',
                     title: `1${COL_NAMES[srcCol]} 低窪貨架`,
-                    role: '積水搶救來源',
+                    role: isFlood ? '⚠️ 積水搶救來源' : '搶救來源貨架',
                     badgeCls: 'bg-rose-50 text-rose-700 border border-rose-200',
-                    itemBorder: 'border-rose-200',
-                    textCls: 'text-rose-700'
+                    baseBg: 'bg-slate-600 border-slate-700 text-white',
+                    baseLabel: `1${COL_NAMES[srcCol]} 貨架底層承重台`,
+                    pillarCls: 'bg-slate-200/80'
                 },
                 {
                     key: 'BUFFER',
                     title: '緊急防水棧板',
                     role: '中繼防潮緩衝',
                     badgeCls: 'bg-amber-50 text-amber-800 border border-amber-200',
-                    itemBorder: 'border-amber-200',
-                    textCls: 'text-amber-800'
+                    baseBg: 'bg-amber-700 border-amber-800 text-amber-50',
+                    baseLabel: '加高防水木棧板底盤',
+                    pillarCls: 'bg-amber-200/70'
                 },
                 {
                     key: 'SAFE',
                     title: '2F 乾燥安全避難區',
                     role: '高架防汛終點',
                     badgeCls: 'bg-[#eef6f5] text-[#2f7a78] border border-[#2f7a78]/25',
-                    itemBorder: 'border-[#2f7a78]/30',
-                    textCls: 'text-[#2f7a78]'
+                    baseBg: 'bg-[#2f7a78] border-[#256361] text-white',
+                    baseLabel: '2F 乾燥高架防汛底盤',
+                    pillarCls: 'bg-[#2f7a78]/20'
                 }
             ];
 
             container.innerHTML = zones.map(z => {
                 const stack = getEmergencyZoneStack(z.key, srcCol);
                 return `
-                    <div class="bg-[#fafbfc] border border-slate-200 rounded-md p-4 flex flex-col justify-between min-h-[175px]">
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <div class="bg-[#fafbfc] border border-slate-200 rounded-md p-4 flex flex-col justify-between min-h-[270px]">
+                        <!-- 卡片頂部標題 -->
+                        <div class="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
                             <span class="text-sm font-medium text-slate-800">${z.title}</span>
                             <span class="px-2 py-0.5 rounded text-[11px] ${z.badgeCls}">${z.role}</span>
                         </div>
-                        <div class="flex-1 flex flex-col-reverse justify-start gap-1.5 pt-3">
-                            ${stack.length === 0
-                                ? '<div class="text-xs text-slate-400 text-center my-auto">目前空位</div>'
-                                : stack.map((cid, idx) => {
-                                    const item = getCargoById(cid);
-                                    if (!item) return '';
-                                    return `
-                                        <div class="px-2.5 py-1.5 rounded bg-white border ${z.itemBorder} flex items-center justify-between text-xs">
-                                            <span class="${z.textCls}">L${idx + 1} • #${item.id} ${item.name}</span>
-                                            <span class="text-slate-700 font-medium">${item.weight}kg</span>
-                                        </div>
-                                    `;
-                                }).join('')
-                            }
+
+                        <!-- 中央紙箱堆疊舞台（包含中央定位立柱 + 紙箱由下往上堆疊） -->
+                        <div class="relative flex-1 flex flex-col justify-end pt-4 pb-0 px-1">
+                            <!-- 背景中央定位立柱 -->
+                            <div class="pointer-events-none absolute inset-x-0 top-3 bottom-0 flex justify-center">
+                                <div class="w-2 h-full ${z.pillarCls} rounded-t"></div>
+                            </div>
+
+                            <!-- 紙箱堆疊區（底盤正上方，無箱子時保持乾淨空位在底盤上） -->
+                            <div class="relative z-10 flex flex-col-reverse justify-start gap-1.5 w-full min-h-[156px]">
+                                ${stack.length === 0
+                                    ? '<div class="my-auto text-center text-[11px] text-slate-400 bg-white/85 border border-dashed border-slate-200 rounded py-2 px-3 mx-auto">底盤空置中（可放置紙箱）</div>'
+                                    : stack.map((cid, idx) => {
+                                        const item = getCargoById(cid);
+                                        if (!item) return '';
+                                        const isTopBox = (idx === stack.length - 1);
+                                        return renderCartonBoxHtml(item, idx, isTopBox, z.key);
+                                    }).join('')
+                                }
+                            </div>
+
+                            <!-- 永遠存在的底部承重底盤 -->
+                            <div class="relative z-10 mt-1.5 w-full rounded-sm border-b-4 ${z.baseBg} py-1.5 px-2 text-center shadow-2xs">
+                                <div class="text-[11px] font-medium tracking-wider">${z.baseLabel}</div>
+                            </div>
                         </div>
                     </div>
                 `;
