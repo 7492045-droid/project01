@@ -1,9 +1,12 @@
+
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>東部韌性物流 • 颱風災區補給調度系統 (WMS)</title>
+    <meta name="description" content="專為花東地區設計的颱風災區補給與防汛倉儲調度系統，支援常態補給與豪雨積水緊急應變模式。">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M16 24h24v16H16zM40 28h8l4 6v6H40z' fill='%23ffffff'/%3E%3Ccircle cx='22' cy='44' r='4' fill='%23ffffff'/%3E%3Ccircle cx='46' cy='44' r='4' fill='%23ffffff'/%3E%3C/svg%3E">
     <!-- 載入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 載入 Font Awesome 圖示庫 -->
@@ -408,4 +411,1742 @@
 
                 <!-- 右側：8x8 倉內積水安全通行地圖 -->
                 <div id="safety-maze-col" class="lg:col-span-7 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
-                    <div class="flex flex-wrap items-center justify-
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-extrabold text-slate-900">倉內平面避障地圖（點擊格子標記積水/滲水封鎖）</span>
+                        <span id="maze-route-badge" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+                            安全通行：最短需 14 步
+                        </span>
+                    </div>
+
+                    <div class="flex justify-center py-2">
+                        <div id="safety-maze-grid" class="grid grid-cols-8 gap-1.5 w-full max-w-md aspect-square">
+                            <!-- 動態生成 8x8 -->
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-600 pt-1">
+                        <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block"></span>物資集結口 (起點)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-rose-500 inline-block"></span>救災裝車碼頭 (終點)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-sky-500 inline-block"></span>積水封鎖區</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block"></span>安全避障動線</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模組 D: 緊急移倉至 2F 乾燥安全避難區 (颱風應變模式專屬) ==================== -->
+        <section id="panel-picking" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-600">應變步驟 4 • 低窪受災貨架緊急移倉 (防壓堆疊調度)</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">緊急搶救移倉（1F 受災貨架 → 緊急防水棧板 → 2F 乾燥安全避難區）</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">當地面積水逼近低窪貨架時，選擇需搶救的貨架，系統依最小搬運次數與「重貨在下、輕貨在上」防壓原則自動轉移至 2F 乾燥安全避難區。</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="executeSinglePickingMove()" id="btn-picking-step" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-forward-step mr-1"></i>單步自動移倉
+                    </button>
+                    <button onclick="executeAllPickingMoves()" id="btn-picking-auto" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>一鍵移至 2F 安全區
+                    </button>
+                    <button onclick="restoreSafeZoneToShelf()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        積水退去歸位回貨架
+                    </button>
+                </div>
+            </div>
+
+            <!-- 來源受災貨架選擇列 -->
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">選擇 1F 低窪受災需搶救的貨架：</label>
+                    <select id="picking-source-col" onchange="computeImmediatePickingPlan()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-800">
+                        <option value="0">1A 貨架</option>
+                        <option value="1">1B 貨架</option>
+                        <option value="2">1C 貨架</option>
+                        <option value="3">1D 貨架</option>
+                        <option value="4" selected>1E 貨架 (積水高風險)</option>
+                    </select>
+                </div>
+                <div class="bg-white border border-amber-200 rounded-xl px-3.5 py-2.5">
+                    <div class="text-[11px] font-bold text-amber-700">中繼緩衝區（墊高防潮）</div>
+                    <div class="text-xs font-extrabold text-slate-900 mt-0.5"><i class="fa-solid fa-pallet text-amber-500 mr-1"></i>緊急防水棧板 (Buffer)</div>
+                </div>
+                <div class="bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5">
+                    <div class="text-[11px] font-bold text-emerald-700">最終避難目的地（高架安全倉）</div>
+                    <div class="text-xs font-extrabold text-slate-900 mt-0.5"><i class="fa-solid fa-shield-heart text-emerald-600 mr-1"></i>2F 乾燥安全避難區 (Safe Zone)</div>
+                </div>
+            </div>
+
+            <!-- 即時三區堆疊視覺狀態 -->
+            <div id="picking-live-towers" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- 動態顯示受災貨架、緊急防水棧板、2F 乾燥安全避難區 -->
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4">
+                    <div class="text-xs font-bold text-teal-800">最小總搬運次數 / 已執行進度</div>
+                    <div id="picking-min-steps" class="text-2xl font-black text-teal-950 mt-1">0 / 3 次</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    <div class="text-xs font-bold text-slate-500">救災物資防壓原則</div>
+                    <div class="text-sm font-extrabold text-slate-800 mt-1">重型機具在下、醫療/乾糧在上，每次移頂層 1 件</div>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                    <div class="text-xs font-bold text-emerald-700">搶救移倉狀態</div>
+                    <div id="picking-status-text" class="text-sm font-extrabold text-emerald-900 mt-1">準備就緒，可一鍵執行搶救</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <div class="text-xs font-extrabold text-slate-700 mb-2">最小搬運調度指令清單（執行時自動同步更新庫存與狀態）：</div>
+                <div id="picking-steps-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                    <!-- 動態生成 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模組 E: 救災急件優先揀貨出庫 ==================== -->
+        <section id="panel-outbound" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">救災出庫 • 急件優先 + FIFO 排程與總搬運統計</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">救災急件優先揀貨出庫與庫存核銷</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">優先調度「救災急件 🔥（飲水、醫療、抽水機）」並兼顧 FIFO 先進先出；若下層物資被遮擋，移至暫存區 (+1) 與歸位 (+1) 皆自動計入總搬運次數。</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="executeSingleOutbound()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-forward-step mr-1"></i>出庫下一件物資
+                    </button>
+                    <button onclick="executeAllOutbound()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-bolt mr-1"></i>一鍵全部出庫集結
+                    </button>
+                    <button onclick="resetOutboundLogs()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        清空出庫紀錄
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左側：待出庫排程預覽 + 即時貨架 -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-extrabold text-slate-900">系統建議救災出庫優先順序（急件 🔥 → 最小遮擋 → FIFO）</span>
+                            <span id="outbound-queue-count" class="text-xs font-bold text-teal-700">待出庫：0 件</span>
+                        </div>
+                        <div id="outbound-priority-preview" class="flex flex-wrap gap-2">
+                            <!-- 動態生成建議出庫佇列 -->
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                        <div class="text-xs font-extrabold text-slate-700">目前貨架即時庫存狀態（1A ~ 1E）：</div>
+                        <div id="outbound-shelf-snapshot" class="grid grid-cols-5 gap-2">
+                            <!-- 動態生成 1A~1E 快照 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：已完成出庫清單與搬運明細 -->
+                <div class="lg:col-span-5 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-extrabold text-slate-900">已集結待發車物資清單</span>
+                            <span class="text-xs font-extrabold text-amber-600">總調度搬運：<span id="outbound-total-moves">0</span> 次</span>
+                        </div>
+                        <div id="shipped-badges-container" class="flex flex-wrap gap-1.5 min-h-[44px] bg-white p-3 rounded-xl border border-slate-200">
+                            <span class="text-xs text-slate-400">尚未執行出庫作業</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 flex flex-col">
+                        <div class="text-xs font-extrabold text-slate-700 mb-2">揀貨與暫存移位操作日誌：</div>
+                        <div id="outbound-operation-logs" class="flex-1 max-h-60 overflow-y-auto space-y-1.5 text-xs bg-white p-3 rounded-xl border border-slate-200">
+                            <div class="text-slate-400">點擊「出庫下一件物資」或「一鍵全部出庫集結」開始核銷庫存...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 模組 F: 災區路況車型分配與補給派車單匯出 ==================== -->
+        <section id="panel-dispatch" class="tab-panel bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 no-print">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">救災派車 • 花東路況車型適配與補給清單匯出</span>
+                    <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">救災車隊裝載排程與補給出車單匯出</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">依據花東道路受損狀況選擇適合的救災車輛規格，依 FIFO 與急件優先順序自動計算派車車次，支援匯出 CSV 補給單與列印。</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="exportDispatchCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs">
+                        <i class="fa-solid fa-file-csv mr-1"></i>匯出 CSV 補給派車單
+                    </button>
+                    <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition">
+                        <i class="fa-solid fa-print mr-1"></i>列印出車單
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左側：花東路況車型預設與載重規格設定 -->
+                <div class="lg:col-span-4 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-4 no-print">
+                    <div class="space-y-2">
+                        <label class="text-xs font-extrabold text-slate-700">花東災區路況與派遣車型：</label>
+                        <div class="grid grid-cols-1 gap-1.5">
+                            <button type="button" onclick="applyVehiclePreset(10, '小型四驅越野補給車（山區便道/部落搶通）')" class="text-left px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-teal-600 transition">
+                                <div class="text-xs font-extrabold text-slate-900">🚙 小型四驅補給車（限重 10 kg）</div>
+                                <div class="text-[11px] text-slate-500">適合台8線中橫、花東山區部落搶通便道</div>
+                            </button>
+                            <button type="button" onclick="applyVehiclePreset(15, '3.5噸防汛標準貨車（鄉鎮主幹道配送）')" class="text-left px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-teal-600 transition">
+                                <div class="text-xs font-extrabold text-slate-900">🚚 3.5噸標準救災貨車（限重 15 kg）</div>
+                                <div class="text-[11px] text-slate-500">適合台9線、台11線受災鄉鎮收容所補給</div>
+                            </button>
+                            <button type="button" onclick="applyVehiclePreset(28, '大型重裝物資車（全線暢通大量重建運補）')" class="text-left px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-teal-600 transition">
+                                <div class="text-xs font-extrabold text-slate-900">🚛 大型重裝物資車（限重 28 kg）</div>
+                                <div class="text-[11px] text-slate-500">適合花東縱谷主幹道暢通時大量重建機具運輸</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-2 border-t border-slate-200">
+                        <div class="flex justify-between items-center">
+                            <label for="dispatch-capacity-slider" class="text-xs font-extrabold text-slate-700">自訂單車最大安全載重：</label>
+                            <span id="dispatch-capacity-text" class="px-2.5 py-1 rounded-lg bg-teal-100 text-teal-900 font-black text-xs">15 kg</span>
+                        </div>
+                        <input type="range" id="dispatch-capacity-slider" min="5" max="40" value="15" oninput="renderDispatchPlan()" class="w-full accent-teal-700 cursor-pointer">
+                        <div class="flex justify-between text-[11px] text-slate-400">
+                            <span>5 kg (輕型越野)</span>
+                            <span>20 kg</span>
+                            <span>40 kg (重裝大車)</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5 pt-2 border-t border-slate-200">
+                        <label class="text-xs font-extrabold text-slate-700">排車物資資料來源：</label>
+                        <select id="dispatch-source-select" onchange="renderDispatchPlan()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-800">
+                            <option value="auto">自動優先（已出庫集結優先，否則預排全倉物資）</option>
+                            <option value="shipped_only">僅排程「已完成出庫集結」的物資</option>
+                            <option value="all_cargos">排程「全部在庫救災物資」（預先排車試算）</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs text-slate-600">
+                        <div class="font-extrabold text-slate-800">災區裝車原則說明：</div>
+                        <div>• 優先裝載急件物資，並嚴格遵守先出先裝（FIFO）順序，不拆散單箱物資。</div>
+                        <div>• 若下一件物資加入會超過車輛安全載重，系統自動加派下一車次支援。</div>
+                    </div>
+                </div>
+
+                <!-- 右側：派車明細卡片 -->
+                <div class="lg:col-span-8 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900">救災車隊裝載明細表</h3>
+                            <p id="dispatch-vehicle-note" class="text-xs text-slate-500 mt-0.5">目前派遣規格：3.5噸防汛標準貨車（鄉鎮主幹道配送）</p>
+                        </div>
+                        <span id="dispatch-summary-badge" class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-extrabold">
+                            共需 0 輛車次 • 總重 0 kg
+                        </span>
+                    </div>
+
+                    <div id="dispatch-trucks-list" class="space-y-3">
+                        <!-- 動態生成每台救災車裝載明細 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 底部導覽列：下一步 / 回到第一頁 -->
+        <footer class="flex items-center justify-between pt-2 pb-6 no-print">
+            <div class="text-xs text-slate-400 font-medium">
+                <i class="fa-solid fa-circle-info mr-1 text-teal-600"></i>可點擊上方作業分頁，或點擊右側按鈕依序推進救災調度流程
+            </div>
+            <button onclick="goToNextPage()" id="btn-next-page" class="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-sm font-extrabold transition shadow-sm flex items-center gap-2">
+                <span>下一步</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </footer>
+
+    </main>
+
+    <!-- 完整東部防災物流邏輯與持久化引擎 -->
+    <script>
+        // ==================== 常數與持久化儲存設定 ====================
+        const STORAGE_KEY = 'east_tw_disaster_wms_v1';
+        const COLS = 5;
+        const MAX_LAYERS = 3;
+        const MAX_CAPACITY = COLS * MAX_LAYERS; // 15 件
+        const COL_NAMES = ['A', 'B', 'C', 'D', 'E'];
+
+        function getDefaultState() {
+            return {
+                workMode: 'normal', // 'normal' (常態補給 4大作業) | 'typhoon' (颱風積水應變 7步驟)
+                activeTab: 'inbound',
+                nextCargoId: 6,
+                nextFifoSeq: 6,
+                vehicleNote: '3.5噸防汛標準貨車（鄉鎮主幹道配送）',
+                vehicleCapacity: 15,
+                cargos: [
+                    { id: 1, name: '移動式抽水機組 #HL-01', weight: 9, urgent: true, fifoSeq: 1 },
+                    { id: 2, name: '緊急飲用水與乾糧箱 #HL-02', weight: 7, urgent: true, fifoSeq: 2 },
+                    { id: 3, name: '醫用急救包與慢箋藥箱 #TT-03', weight: 3, urgent: true, fifoSeq: 3 },
+                    { id: 4, name: '防水帆布與防汛沙包組 #YL-04', weight: 8, urgent: false, fifoSeq: 4 },
+                    { id: 5, name: '小型柴油發電機 #GS-05', weight: 10, urgent: false, fifoSeq: 5 }
+                ],
+                // shelves[0..4] 存放 cargo id 陣列 (由底層 z=1 到頂層 z=3，重貨在下、輕貨在上)
+                shelves: [
+                    [1],       // 1A
+                    [3],       // 1B
+                    [2],       // 1C
+                    [],        // 1D
+                    [5, 4]     // 1E (底層10kg發電機, 上層8kg防水帆布)
+                ],
+                shippedList: [], // 已出庫物資紀錄物件陣列
+                totalMoves: 0,
+                outboundLogs: [],
+                priorityZones: ['HL-N-1F', 'YL-MID'],
+                mazeObstacles: [
+                    '1,1', '2,1', '3,1',
+                    '0,4', '1,4',
+                    '4,4', '5,4', '5,5',
+                    '6,2', '7,2'
+                ],
+                emergencyBufferStack: [], // 緊急防水棧板 (Buffer)
+                emergencySafeStack: []    // 2F 乾燥安全避難區 (Safe Zone)
+            };
+        }
+
+        let appState = loadState();
+        let selectedCargoForShelf = null;
+        let shelfLayerFilter = 0;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return getDefaultState();
+                const parsed = JSON.parse(raw);
+                return { ...getDefaultState(), ...parsed };
+            } catch (e) {
+                return getDefaultState();
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                const ind = document.getElementById('autosave-indicator');
+                if (ind) {
+                    ind.innerHTML = '<i class="fa-solid fa-cloud-check mr-1"></i>已自動存檔';
+                }
+            } catch (e) {
+                showToast('瀏覽器儲存空間不足，無法自動存檔', 'warn');
+            }
+            updateGlobalKPIs();
+        }
+
+        // ==================== 全域提示與確認對話框 ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-900 text-white border-slate-700',
+                success: 'bg-emerald-700 text-white border-emerald-600',
+                warn: 'bg-rose-700 text-white border-rose-600'
+            };
+            toast.className = `px-4 py-3 rounded-xl border text-xs font-bold shadow-lg transition-all ${styles[type] || styles.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        function openConfirmModal(title, desc, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            okBtn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetAllData() {
+            openConfirmModal(
+                '重置花東救災倉儲資料？',
+                '這將清除目前所有自訂救災物資、防汛貨架配置與出庫紀錄，並還原為花東轉運站初始範例資料。',
+                () => {
+                    appState = getDefaultState();
+                    selectedCargoForShelf = null;
+                    saveState();
+                    renderAllPanels();
+                    showToast('已重置並還原花東轉運站初始範例資料', 'info');
+                }
+            );
+        }
+
+        // ==================== 一鍵模擬颱風積水警報 ====================
+        function triggerTyphoonDrill() {
+            appState.priorityZones = ['HL-N-1F', 'YL-MID', 'TT-S'];
+            const obsSet = new Set(appState.mazeObstacles);
+            obsSet.add('0,4');
+            obsSet.add('1,4');
+            appState.mazeObstacles = Array.from(obsSet);
+            appState.workMode = 'typhoon';
+            appState.activeTab = 'safety-zone';
+            saveState();
+            renderAllPanels();
+            showToast('⚠️ 已觸發花蓮北區轉運站颱風積水警報！啟動 7 步驟緊急應變流程', 'warn');
+        }
+
+        // ==================== 備份匯出與還原 ====================
+        function exportBackupJSON() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `EastTW_Disaster_WMS_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已下載防災倉儲 JSON 備份檔', 'success');
+        }
+
+        function handleImportJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported.cargos) || !Array.isArray(imported.shelves)) {
+                        throw new Error('格式不符');
+                    }
+                    appState = { ...getDefaultState(), ...imported };
+                    saveState();
+                    renderAllPanels();
+                    showToast('防災倉儲備份資料還原成功！', 'success');
+                } catch (err) {
+                    showToast('匯入失敗：JSON 檔案格式不正確', 'warn');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==================== 雙狀態切換（常態補給 vs 颱風積水應變） ====================
+        const MODE_TABS = {
+            normal: [
+                { id: 'inbound', label: '1. 救災物資建檔', icon: 'fa-box-open' },
+                { id: 'shelf', label: '2. 防汛貨架上架', icon: 'fa-layer-group' },
+                { id: 'outbound', label: '3. 急件優先出庫', icon: 'fa-dolly' },
+                { id: 'dispatch', label: '4. 救災車隊派車', icon: 'fa-truck-fast' }
+            ],
+            typhoon: [
+                { id: 'safety-zone', targetPanel: 'safety', label: '1. 災區站點巡檢', icon: 'fa-clipboard-check' },
+                { id: 'inbound', targetPanel: 'inbound', label: '2. 救援物資整併', icon: 'fa-arrow-up-short-wide' },
+                { id: 'shelf', targetPanel: 'shelf', label: '3. 防汛墊高檢視', icon: 'fa-layer-group' },
+                { id: 'picking', targetPanel: 'picking', label: '4. 緊急移倉避難', icon: 'fa-boxes-packing' },
+                { id: 'safety-maze', targetPanel: 'safety', label: '5. 倉內積水避障', icon: 'fa-route' },
+                { id: 'outbound', targetPanel: 'outbound', label: '6. 急件優先出庫', icon: 'fa-dolly' },
+                { id: 'dispatch', targetPanel: 'dispatch', label: '7. 救災車隊派車', icon: 'fa-truck-fast' }
+            ]
+        };
+
+        function switchWorkMode(mode) {
+            appState.workMode = mode;
+            const btnNormal = document.getElementById('mode-btn-normal');
+            const btnTyphoon = document.getElementById('mode-btn-typhoon');
+            const alertBanner = document.getElementById('typhoon-alert-banner');
+            const brandIcon = document.getElementById('brand-icon-box');
+
+            if (mode === 'normal') {
+                btnNormal.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-teal-700 shadow-xs';
+                btnTyphoon.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                if (alertBanner) alertBanner.classList.add('hidden');
+                if (brandIcon) brandIcon.className = 'w-10 h-10 rounded-xl bg-teal-700 flex items-center justify-center text-white font-black text-lg shadow-sm transition-colors';
+
+                const validIds = MODE_TABS.normal.map(t => t.id);
+                if (!validIds.includes(appState.activeTab)) {
+                    appState.activeTab = 'inbound';
+                }
+            } else {
+                btnTyphoon.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-rose-600 text-white shadow-xs';
+                btnNormal.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                if (alertBanner) alertBanner.classList.remove('hidden');
+                if (brandIcon) brandIcon.className = 'w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center text-white font-black text-lg shadow-sm transition-colors';
+
+                const validIds = MODE_TABS.typhoon.map(t => t.id);
+                if (!validIds.includes(appState.activeTab)) {
+                    appState.activeTab = 'safety-zone';
+                }
+            }
+            saveState();
+            renderModuleNav();
+            activateTabPanel(appState.activeTab);
+        }
+
+        function renderModuleNav() {
+            const nav = document.getElementById('module-nav');
+            if (!nav) return;
+            const tabs = MODE_TABS[appState.workMode] || MODE_TABS.normal;
+            const isTyphoon = appState.workMode === 'typhoon';
+            nav.innerHTML = tabs.map(t => {
+                const isActive = appState.activeTab === t.id;
+                const activeCls = isTyphoon ? 'bg-rose-600 text-white shadow-xs' : 'bg-teal-700 text-white shadow-xs';
+                return `
+                    <button onclick="selectModuleTab('${t.id}')" class="flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${isActive ? activeCls : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'}">
+                        <i class="fa-solid ${t.icon}"></i>
+                        <span>${t.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectModuleTab(tabId) {
+            appState.activeTab = tabId;
+            saveState();
+            renderModuleNav();
+            activateTabPanel(tabId);
+        }
+
+        function updateNextPageButton() {
+            const btn = document.getElementById('btn-next-page');
+            if (!btn) return;
+            const tabs = MODE_TABS[appState.workMode] || MODE_TABS.normal;
+            const currentIndex = tabs.findIndex(t => t.id === appState.activeTab);
+            const isLastPage = currentIndex === tabs.length - 1;
+
+            if (isLastPage) {
+                btn.className = 'px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition shadow-sm flex items-center gap-2';
+                btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i><span>回到第一步驟</span>';
+            } else {
+                const btnColor = appState.workMode === 'typhoon' ? 'bg-rose-600 hover:bg-rose-500' : 'bg-teal-700 hover:bg-teal-600';
+                btn.className = `px-6 py-2.5 rounded-xl ${btnColor} text-white text-sm font-extrabold transition shadow-sm flex items-center gap-2`;
+                btn.innerHTML = '<span>下一步</span><i class="fa-solid fa-arrow-right"></i>';
+            }
+        }
+
+        function goToNextPage() {
+            const tabs = MODE_TABS[appState.workMode] || MODE_TABS.normal;
+            const currentIndex = tabs.findIndex(t => t.id === appState.activeTab);
+            if (currentIndex === -1 || currentIndex >= tabs.length - 1) {
+                selectModuleTab(tabs[0].id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                showToast('已回到第一步驟！', 'info');
+            } else {
+                selectModuleTab(tabs[currentIndex + 1].id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function activateTabPanel(tabId) {
+            const tabs = MODE_TABS[appState.workMode] || MODE_TABS.normal;
+            const tabObj = tabs.find(t => t.id === tabId) || tabs[0];
+            const panelName = tabObj.targetPanel || tabObj.id;
+
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            const targetEl = document.getElementById(`panel-${panelName}`);
+            if (targetEl) targetEl.classList.add('active');
+            updateNextPageButton();
+
+            if (panelName === 'safety') {
+                const zoneCol = document.getElementById('safety-zone-col');
+                const mazeCol = document.getElementById('safety-maze-col');
+                const badgeEl = document.getElementById('safety-panel-badge');
+                const titleEl = document.getElementById('safety-panel-title');
+                const descEl = document.getElementById('safety-panel-desc');
+
+                if (tabId === 'safety-zone') {
+                    zoneCol.classList.remove('hidden', 'lg:col-span-5');
+                    zoneCol.classList.add('lg:col-span-12');
+                    mazeCol.classList.add('hidden');
+                    badgeEl.textContent = '應變步驟 1 • 花東轉運站與災區優先巡檢派工';
+                    titleEl.textContent = '颱風豪雨受災區域與轉運站優先巡檢清單';
+                    descEl.textContent = '點選標記積水或道路受阻的花東轉運站點，系統自動將高風險區排在最前，產生防災巡檢派工順序。';
+                } else if (tabId === 'safety-maze') {
+                    mazeCol.classList.remove('hidden', 'lg:col-span-7');
+                    mazeCol.classList.add('lg:col-span-12');
+                    zoneCol.classList.add('hidden');
+                    badgeEl.textContent = '應變步驟 5 • 倉內積水封鎖與安全避障動線';
+                    titleEl.textContent = '轉運站倉內積水封鎖與安全通行導航地圖';
+                    descEl.textContent = '點擊網格標記地面積水障礙區，系統即時為救災人員與推車規劃從物資集結口到裝車碼頭的最短安全動線。';
+                } else {
+                    zoneCol.classList.remove('hidden', 'lg:col-span-12');
+                    zoneCol.classList.add('lg:col-span-5');
+                    mazeCol.classList.remove('hidden', 'lg:col-span-12');
+                    mazeCol.classList.add('lg:col-span-7');
+                }
+                renderZoneInspection();
+                renderSafetyMaze();
+            }
+
+            if (panelName === 'inbound') renderInboundTable();
+            if (panelName === 'shelf') renderShelfGrid();
+            if (panelName === 'picking') computeImmediatePickingPlan();
+            if (panelName === 'outbound') renderOutboundView();
+            if (panelName === 'dispatch') renderDispatchPlan();
+        }
+
+        // ==================== 輔助資料查詢 ====================
+        function getCargoById(id) {
+            return appState.cargos.find(c => c.id === id);
+        }
+
+        function findCargoShelfLocation(cargoId) {
+            for (let c = 0; c < COLS; c++) {
+                const layerIdx = appState.shelves[c].indexOf(cargoId);
+                if (layerIdx !== -1) {
+                    const layerTag = layerIdx === 0 ? '第1層(低窪)' : `第${layerIdx + 1}層(防汛)`;
+                    return { col: c, layer: layerIdx + 1, label: `1${COL_NAMES[c]}-${layerTag}`, isLow: layerIdx === 0 };
+                }
+            }
+            if ((appState.emergencySafeStack || []).includes(cargoId)) {
+                return { col: -1, layer: 0, label: '2F 乾燥安全避難區', isLow: false };
+            }
+            return null;
+        }
+
+        function getTotalShelvedCount() {
+            const onShelves = appState.shelves.reduce((sum, stack) => sum + stack.length, 0);
+            const inSafe = (appState.emergencySafeStack || []).length + (appState.emergencyBufferStack || []).length;
+            return onShelves + inSafe;
+        }
+
+        function updateGlobalKPIs() {
+            const totalCargo = appState.cargos.length;
+            const urgentCount = appState.cargos.filter(c => c.urgent).length;
+            const shelvedCount = getTotalShelvedCount();
+
+            document.getElementById('kpi-total-cargo').textContent = totalCargo;
+            document.getElementById('kpi-urgent-cargo').textContent = urgentCount;
+            document.getElementById('kpi-shelf-used').textContent = shelvedCount;
+            document.getElementById('kpi-shipped-count').textContent = appState.shippedList.length;
+            document.getElementById('kpi-move-count').textContent = appState.totalMoves;
+
+            const trucks = computeTruckAllocation();
+            document.getElementById('kpi-truck-count').textContent = trucks.length;
+        }
+
+        // ==================== 模組 A: 救災物資入庫建檔與整理 ====================
+        function quickFillCargo(name, weight, urgent) {
+            const nameInput = document.getElementById('input-cargo-name');
+            const weightInput = document.getElementById('input-cargo-weight');
+            const urgentInput = document.getElementById('input-cargo-urgent');
+            if (nameInput) nameInput.value = `${name} #HL-0${appState.nextCargoId}`;
+            if (weightInput) weightInput.value = weight;
+            if (urgentInput) urgentInput.checked = urgent;
+        }
+
+        function addCargoRecord() {
+            if (appState.cargos.length >= MAX_CAPACITY) {
+                showToast(`已達單站轉運倉最大物理容量 (${MAX_CAPACITY} 件)，請先出庫發車再登錄！`, 'warn');
+                return;
+            }
+            const nameInput = document.getElementById('input-cargo-name');
+            const weightInput = document.getElementById('input-cargo-weight');
+            const urgentInput = document.getElementById('input-cargo-urgent');
+
+            const w = Math.max(1, Math.min(50, parseInt(weightInput.value, 10) || 5));
+            const id = appState.nextCargoId++;
+            const rawName = nameInput.value.trim();
+            const name = rawName || `救災補給物資箱 #HL-0${id}`;
+            const urgent = urgentInput.checked;
+
+            appState.cargos.push({
+                id,
+                name,
+                weight: w,
+                urgent,
+                fifoSeq: appState.nextFifoSeq++
+            });
+
+            nameInput.value = '';
+            urgentInput.checked = false;
+            saveState();
+            renderInboundTable();
+            showToast(`已登錄入庫物資 #${id} (${name}, ${w}kg)`, 'success');
+        }
+
+        function toggleCargoUrgentState(id) {
+            const cargo = getCargoById(id);
+            if (!cargo) return;
+            cargo.urgent = !cargo.urgent;
+            saveState();
+            renderInboundTable();
+        }
+
+        function deleteCargoRecord(id) {
+            appState.cargos = appState.cargos.filter(c => c.id !== id);
+            for (let c = 0; c < COLS; c++) {
+                appState.shelves[c] = appState.shelves[c].filter(cid => cid !== id);
+            }
+            appState.emergencyBufferStack = (appState.emergencyBufferStack || []).filter(cid => cid !== id);
+            appState.emergencySafeStack = (appState.emergencySafeStack || []).filter(cid => cid !== id);
+            if (selectedCargoForShelf === id) selectedCargoForShelf = null;
+            saveState();
+            renderInboundTable();
+            showToast(`已移除物資 #${id}`, 'info');
+        }
+
+        function sortCargosImmediate(by) {
+            if (by === 'weight') {
+                appState.cargos.sort((a, b) => a.weight - b.weight);
+                showToast('已依物資重量由輕到重完成整理', 'success');
+            } else {
+                appState.cargos.sort((a, b) => a.fifoSeq - b.fifoSeq);
+                showToast('已依物資進站順序完成整理', 'info');
+            }
+            saveState();
+            renderInboundTable();
+        }
+
+        function renderInboundTable() {
+            const tbody = document.getElementById('inbound-table-body');
+            if (!tbody) return;
+            const keyword = (document.getElementById('search-cargo-input')?.value || '').trim().toLowerCase();
+            const urgentOnly = document.getElementById('filter-urgent-only')?.checked || false;
+
+            const filtered = appState.cargos.filter(c => {
+                if (urgentOnly && !c.urgent) return false;
+                if (!keyword) return true;
+                return `#${c.id}`.includes(keyword) || c.name.toLowerCase().includes(keyword);
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">找不到符合條件的救災物資資料</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(c => {
+                const loc = findCargoShelfLocation(c.id);
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-4 font-mono text-xs font-extrabold text-teal-700">#${c.id}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800 text-xs sm:text-sm">${c.name}</td>
+                        <td class="py-3 px-4 font-extrabold text-slate-900 text-xs sm:text-sm">${c.weight} kg</td>
+                        <td class="py-3 px-4">
+                            ${c.urgent
+                                ? '<span class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">救災急件 🔥</span>'
+                                : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">重建一般件</span>'}
+                        </td>
+                        <td class="py-3 px-4 text-xs font-bold">
+                            ${loc
+                                ? `<span class="${loc.isLow ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200'} border px-2 py-0.5 rounded-md">${loc.label}</span>`
+                                : '<span class="text-slate-500">待上架</span>'}
+                        </td>
+                        <td class="py-3 px-4 text-right space-x-1">
+                            <button onclick="toggleCargoUrgentState(${c.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                                ${c.urgent ? '改一般' : '設急件'}
+                            </button>
+                            <button onclick="deleteCargoRecord(${c.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==================== 模組 B: 1×5×3 防汛立體貨架上架與空位查詢 ====================
+        function getUnplacedCargos() {
+            const placed = new Set();
+            appState.shelves.forEach(stack => stack.forEach(id => placed.add(id)));
+            (appState.emergencyBufferStack || []).forEach(id => placed.add(id));
+            (appState.emergencySafeStack || []).forEach(id => placed.add(id));
+            return appState.cargos
+                .filter(c => !placed.has(c.id))
+                .sort((a, b) => {
+                    if (b.weight !== a.weight) return b.weight - a.weight;
+                    return a.fifoSeq - b.fifoSeq;
+                });
+        }
+
+        function setShelfLayerFilter(layer) {
+            shelfLayerFilter = layer;
+            document.querySelectorAll('.slayer-btn').forEach(btn => {
+                const l = parseInt(btn.dataset.slayer, 10);
+                btn.className = l === layer
+                    ? 'slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-700 text-white'
+                    : 'slayer-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600';
+            });
+            renderShelfGrid();
+        }
+
+        function selectCargoForPlacement(id) {
+            selectedCargoForShelf = (selectedCargoForShelf === id) ? null : id;
+            renderShelfGrid();
+        }
+
+        function autoAssignShelves() {
+            const unplaced = getUnplacedCargos();
+            if (unplaced.length === 0) {
+                showToast('目前所有救災物資皆已上架完畢！', 'info');
+                return;
+            }
+            let placedCount = 0;
+            for (const cargo of unplaced) {
+                for (let c = 0; c < COLS; c++) {
+                    const stack = appState.shelves[c];
+                    if (stack.length < MAX_LAYERS) {
+                        const topCargo = stack.length > 0 ? getCargoById(stack[stack.length - 1]) : null;
+                        if (!topCargo || topCargo.weight >= cargo.weight) {
+                            stack.push(cargo.id);
+                            placedCount++;
+                            break;
+                        }
+                    }
+                }
+            }
+            selectedCargoForShelf = null;
+            saveState();
+            renderShelfGrid();
+            showToast(`已依「重貨在下、輕貨在上」防壓原則自動上架 ${placedCount} 件物資`, 'success');
+        }
+
+        function clearAllShelves() {
+            appState.shelves = [[], [], [], [], []];
+            appState.emergencyBufferStack = [];
+            appState.emergencySafeStack = [];
+            selectedCargoForShelf = null;
+            saveState();
+            renderShelfGrid();
+            showToast('已將所有貨架物資下架至待上架區', 'info');
+        }
+
+        function handleShelfCellClick(colIdx) {
+            const unplaced = getUnplacedCargos();
+            if (unplaced.length === 0) {
+                showToast('所有物資皆已在貨架上（若要新增請至「救災物資建檔」）', 'info');
+                return;
+            }
+            const stack = appState.shelves[colIdx];
+            if (stack.length >= MAX_LAYERS) {
+                showToast(`貨架 1${COL_NAMES[colIdx]} 已達 3 層堆疊上限！`, 'warn');
+                return;
+            }
+            const targetId = (selectedCargoForShelf && unplaced.some(c => c.id === selectedCargoForShelf))
+                ? selectedCargoForShelf
+                : unplaced[0].id;
+            const targetCargo = getCargoById(targetId);
+
+            if (stack.length > 0 && targetCargo) {
+                const topCargo = getCargoById(stack[stack.length - 1]);
+                if (topCargo && targetCargo.weight > topCargo.weight) {
+                    showToast(`防壓安全提醒：${targetCargo.name} (${targetCargo.weight}kg) 比下層 ${topCargo.name} (${topCargo.weight}kg) 重，請先放重物在底層！`, 'warn');
+                    return;
+                }
+            }
+
+            stack.push(targetId);
+            selectedCargoForShelf = null;
+            saveState();
+            renderShelfGrid();
+        }
+
+        function handleShelfCellRightClick(e, colIdx) {
+            e.preventDefault();
+            const stack = appState.shelves[colIdx];
+            if (stack.length === 0) return;
+            const removedId = stack.pop();
+            const item = getCargoById(removedId);
+            saveState();
+            renderShelfGrid();
+            showToast(`已將 #${removedId} ${item?.name || ''} 下架退回待上架區`, 'info');
+        }
+
+        // ==================== 模組 D: 緊急移倉自動執行 (2F 乾燥安全避難區) ====================
+        let pickingPlanSteps = [];
+        let pickingStepCursor = 0;
+        let pickingAutoTimer = null;
+
+        function generateHanoiSteps(n, fromZone, toZone, auxZone, list) {
+            if (n === 0) return;
+            generateHanoiSteps(n - 1, fromZone, auxZone, toZone, list);
+            list.push({ fromZone, toZone });
+            generateHanoiSteps(n - 1, auxZone, toZone, fromZone, list);
+        }
+
+        function getEmergencyZoneLabel(zoneKey, srcCol) {
+            if (zoneKey === 'SHELF') return `1${COL_NAMES[srcCol]} 貨架`;
+            if (zoneKey === 'BUFFER') return '緊急防水棧板';
+            return '2F 乾燥安全避難區';
+        }
+
+        function getEmergencyZoneStack(zoneKey, srcCol) {
+            if (zoneKey === 'SHELF') return appState.shelves[srcCol];
+            if (zoneKey === 'BUFFER') {
+                if (!Array.isArray(appState.emergencyBufferStack)) appState.emergencyBufferStack = [];
+                return appState.emergencyBufferStack;
+            }
+            if (!Array.isArray(appState.emergencySafeStack)) appState.emergencySafeStack = [];
+            return appState.emergencySafeStack;
+        }
+
+        function computeImmediatePickingPlan() {
+            if (pickingAutoTimer) {
+                clearInterval(pickingAutoTimer);
+                pickingAutoTimer = null;
+            }
+
+            const srcSelect = document.getElementById('picking-source-col');
+            if (!srcSelect) return;
+            const srcCol = parseInt(srcSelect.value, 10);
+
+            pickingPlanSteps = [];
+            pickingStepCursor = 0;
+
+            const statusEl = document.getElementById('picking-status-text');
+            const minEl = document.getElementById('picking-min-steps');
+            const srcStack = appState.shelves[srcCol];
+
+            if (srcStack.length > 1) {
+                srcStack.sort((aId, bId) => {
+                    const wa = getCargoById(aId)?.weight || 0;
+                    const wb = getCargoById(bId)?.weight || 0;
+                    return wb - wa;
+                });
+                saveState();
+            }
+
+            const n = srcStack.length;
+            if (n > 0) {
+                generateHanoiSteps(n, 'SHELF', 'SAFE', 'BUFFER', pickingPlanSteps);
+            }
+
+            if (minEl) minEl.textContent = `0 / ${pickingPlanSteps.length} 次`;
+            if (statusEl) {
+                const safeCount = (appState.emergencySafeStack || []).length;
+                if (n === 0 && safeCount > 0) {
+                    statusEl.textContent = `目前 ${safeCount} 件救災物資已安全轉移至「2F 乾燥安全避難區」`;
+                } else if (n === 0) {
+                    statusEl.textContent = `1${COL_NAMES[srcCol]} 貨架目前無物資，請選擇其他有物資的受災貨架`;
+                } else {
+                    statusEl.textContent = `已規劃 ${pickingPlanSteps.length} 步最小搬運搶救至「2F 乾燥安全避難區」`;
+                }
+            }
+
+            renderPickingLiveTowers(srcCol);
+            renderPickingStepsList(srcCol);
+        }
+
+        function renderPickingLiveTowers(srcCol) {
+            const container = document.getElementById('picking-live-towers');
+            if (!container) return;
+            const zones = [
+                {
+                    key: 'SHELF',
+                    title: `1${COL_NAMES[srcCol]} 低窪貨架`,
+                    role: '積水搶救來源',
+                    badgeCls: 'bg-rose-100 text-rose-800',
+                    itemBorder: 'border-rose-200',
+                    textCls: 'text-rose-700'
+                },
+                {
+                    key: 'BUFFER',
+                    title: '緊急防水棧板',
+                    role: '中繼防潮緩衝',
+                    badgeCls: 'bg-amber-100 text-amber-800',
+                    itemBorder: 'border-amber-200',
+                    textCls: 'text-amber-700'
+                },
+                {
+                    key: 'SAFE',
+                    title: '2F 乾燥安全避難區',
+                    role: '高架防汛終點',
+                    badgeCls: 'bg-emerald-100 text-emerald-800',
+                    itemBorder: 'border-emerald-200',
+                    textCls: 'text-emerald-700'
+                }
+            ];
+
+            container.innerHTML = zones.map(z => {
+                const stack = getEmergencyZoneStack(z.key, srcCol);
+                return `
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between min-h-[175px]">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                            <span class="text-sm font-black text-slate-900">${z.title}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${z.badgeCls}">${z.role}</span>
+                        </div>
+                        <div class="flex-1 flex flex-col-reverse justify-start gap-1.5 pt-3">
+                            ${stack.length === 0
+                                ? '<div class="text-xs text-slate-400 text-center my-auto">目前空位</div>'
+                                : stack.map((cid, idx) => {
+                                    const item = getCargoById(cid);
+                                    if (!item) return '';
+                                    return `
+                                        <div class="px-2.5 py-1.5 rounded-xl bg-white border ${z.itemBorder} shadow-2xs flex items-center justify-between text-xs font-bold">
+                                            <span class="${z.textCls}">L${idx + 1} • #${item.id} ${item.name}</span>
+                                            <span class="text-slate-900 font-extrabold">${item.weight}kg</span>
+                                        </div>
+                                    `;
+                                }).join('')
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPickingStepsList(srcCol) {
+            const gridEl = document.getElementById('picking-steps-grid');
+            if (!gridEl) return;
+            if (pickingPlanSteps.length === 0) {
+                gridEl.innerHTML = '<div class="text-slate-400 col-span-full">目前所選貨架無待搶救搬運物資。</div>';
+                return;
+            }
+            gridEl.innerHTML = pickingPlanSteps.map((s, idx) => {
+                const isDone = idx < pickingStepCursor;
+                const isCurrent = idx === pickingStepCursor;
+                const fromName = getEmergencyZoneLabel(s.fromZone, srcCol);
+                const toName = getEmergencyZoneLabel(s.toZone, srcCol);
+                return `
+                    <div class="border rounded-xl px-3 py-2 flex items-center justify-between transition ${isDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : (isCurrent ? 'bg-teal-50 border-teal-500 text-teal-950 ring-1 ring-teal-300' : 'bg-white border-slate-200 text-slate-700')}">
+                        <span class="font-extrabold">${isDone ? '✓ ' : ''}第 ${idx + 1} 步</span>
+                        <span class="font-bold">${fromName} → ${toName}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function executeSinglePickingMove() {
+            const srcCol = parseInt(document.getElementById('picking-source-col')?.value || '4', 10);
+
+            if (pickingStepCursor >= pickingPlanSteps.length) {
+                showToast('目前無待執行的搶救移倉步驟！', 'info');
+                return false;
+            }
+
+            const step = pickingPlanSteps[pickingStepCursor];
+            const fromStack = getEmergencyZoneStack(step.fromZone, srcCol);
+            const toStack = getEmergencyZoneStack(step.toZone, srcCol);
+
+            if (fromStack.length === 0) return false;
+
+            const movedCargoId = fromStack.pop();
+            toStack.push(movedCargoId);
+            pickingStepCursor++;
+            appState.totalMoves++;
+
+            saveState();
+            renderPickingLiveTowers(srcCol);
+            renderPickingStepsList(srcCol);
+
+            const minEl = document.getElementById('picking-min-steps');
+            if (minEl) minEl.textContent = `${pickingStepCursor} / ${pickingPlanSteps.length} 次`;
+
+            const statusEl = document.getElementById('picking-status-text');
+            if (statusEl) {
+                statusEl.textContent = pickingStepCursor >= pickingPlanSteps.length
+                    ? `搶救完成！物資已全數安全轉移至「2F 乾燥安全避難區」`
+                    : `搶救執行中：已完成 ${pickingStepCursor} / ${pickingPlanSteps.length} 步`;
+            }
+            return true;
+        }
+
+        function executeAllPickingMoves() {
+            if (pickingAutoTimer) return;
+            if (pickingStepCursor >= pickingPlanSteps.length) {
+                showToast('搶救移倉已完成！若積水退去需歸位，可點擊「積水退去歸位回貨架」', 'info');
+                return;
+            }
+            pickingAutoTimer = setInterval(() => {
+                const ok = executeSinglePickingMove();
+                if (!ok || pickingStepCursor >= pickingPlanSteps.length) {
+                    clearInterval(pickingAutoTimer);
+                    pickingAutoTimer = null;
+                    if (pickingStepCursor >= pickingPlanSteps.length && pickingPlanSteps.length > 0) {
+                        showToast(`自動緊急搶救完成！共執行 ${pickingPlanSteps.length} 次搬運並移入「2F 乾燥安全避難區」`, 'success');
+                    }
+                }
+            }, 420);
+        }
+
+        function restoreSafeZoneToShelf() {
+            if (pickingAutoTimer) {
+                clearInterval(pickingAutoTimer);
+                pickingAutoTimer = null;
+            }
+            const srcCol = parseInt(document.getElementById('picking-source-col')?.value || '4', 10);
+            const buf = appState.emergencyBufferStack || [];
+            const safe = appState.emergencySafeStack || [];
+            const allEvacuated = [...buf, ...safe];
+            if (allEvacuated.length === 0) {
+                showToast('「緊急防水棧板」與「2F 乾燥安全避難區」目前皆無物資', 'info');
+                return;
+            }
+            const targetStack = appState.shelves[srcCol];
+            while (allEvacuated.length > 0 && targetStack.length < MAX_LAYERS) {
+                targetStack.push(allEvacuated.shift());
+            }
+            targetStack.sort((aId, bId) => (getCargoById(bId)?.weight || 0) - (getCargoById(aId)?.weight || 0));
+            appState.emergencyBufferStack = [];
+            appState.emergencySafeStack = [];
+            saveState();
+            computeImmediatePickingPlan();
+            showToast(`積水警報解除，已將物資歸位回 1${COL_NAMES[srcCol]} 貨架`, 'success');
+        }
+
+        function renderShelfGrid() {
+            const unplaced = getUnplacedCargos();
+            if (unplaced.length > 0 && (!selectedCargoForShelf || !unplaced.some(c => c.id === selectedCargoForShelf))) {
+                selectedCargoForShelf = unplaced[0].id;
+            }
+
+            const pendingEl = document.getElementById('pending-shelf-list');
+            if (pendingEl) {
+                if (unplaced.length === 0) {
+                    pendingEl.innerHTML = '<span class="text-xs font-bold text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>所有登錄救災物資皆已完成上架！</span>';
+                } else {
+                    pendingEl.innerHTML = unplaced.map(c => {
+                        const isSelected = c.id === selectedCargoForShelf;
+                        return `
+                            <button onclick="selectCargoForPlacement(${c.id})" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${isSelected ? 'bg-teal-700 text-white border-teal-700 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:border-teal-500'}">
+                                <span>#${c.id} ${c.name}</span>
+                                <span class="opacity-80">(${c.weight}kg)</span>
+                                ${c.urgent ? '<span>🔥</span>' : ''}
+                            </button>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const locateKeyword = (document.getElementById('shelf-locate-input')?.value || '').trim().toLowerCase();
+            const board = document.getElementById('shelf-grid-board');
+            if (board) {
+                board.innerHTML = COL_NAMES.map((colName, c) => {
+                    const stack = appState.shelves[c];
+                    const isFloodRisk = isColumnNearFlood(c);
+                    let bodyHtml = '';
+
+                    if (shelfLayerFilter === 0) {
+                        if (stack.length === 0) {
+                            bodyHtml = '<div class="text-xs text-slate-400 font-medium py-8 text-center">空儲位 (可放3層)</div>';
+                        } else {
+                            bodyHtml = `<div class="space-y-1.5 mt-2">` + [...stack].reverse().map((cid, revIdx) => {
+                                const item = getCargoById(cid);
+                                if (!item) return '';
+                                const layerNum = stack.length - revIdx;
+                                const isLowLayer = layerNum === 1;
+                                const isMatch = locateKeyword && (`#${item.id}`.includes(locateKeyword) || item.name.toLowerCase().includes(locateKeyword));
+                                const cardStyle = isMatch
+                                    ? 'ring-2 ring-amber-400 bg-amber-50 border-amber-400'
+                                    : (isLowLayer && isFloodRisk
+                                        ? 'bg-rose-100/90 border-rose-400'
+                                        : (item.urgent ? 'bg-rose-50/90 border-rose-200' : 'bg-teal-50/70 border-teal-200'));
+                                return `
+                                    <div class="p-2 rounded-xl border text-xs transition ${cardStyle}">
+                                        <div class="flex items-center justify-between font-extrabold">
+                                            <span class="${item.urgent || (isLowLayer && isFloodRisk) ? 'text-rose-700' : 'text-teal-800'}">
+                                                ${isLowLayer ? 'L1(底)' : `L${layerNum}`} • #${item.id} ${item.urgent ? '🔥' : ''}
+                                            </span>
+                                            <span class="text-slate-700">${item.weight}kg</span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-600 truncate mt-0.5">${item.name}</div>
+                                    </div>
+                                `;
+                            }).join('') + `</div>`;
+                        }
+                    } else {
+                        const cid = stack[shelfLayerFilter - 1];
+                        const item = cid ? getCargoById(cid) : null;
+                        if (item) {
+                            bodyHtml = `
+                                <div class="my-4 p-2.5 rounded-xl border ${item.urgent ? 'bg-rose-50 border-rose-200' : 'bg-teal-50 border-teal-200'} text-center">
+                                    <div class="text-xs font-black text-slate-900">#${item.id} ${item.urgent ? '🔥' : ''}</div>
+                                    <div class="text-[11px] text-slate-600 truncate">${item.name}</div>
+                                    <div class="text-xs font-bold text-teal-800 mt-1">${item.weight} kg</div>
+                                </div>
+                            `;
+                        } else {
+                            bodyHtml = `<div class="text-xs text-slate-400 font-medium py-8 text-center">第 ${shelfLayerFilter} 層空位</div>`;
+                        }
+                    }
+
+                    return `
+                        <div onclick="handleShelfCellClick(${c})" oncontextmenu="handleShelfCellRightClick(event, ${c})"
+                            class="cursor-pointer rounded-2xl border ${isFloodRisk ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white hover:border-teal-500'} p-3 shadow-2xs transition flex flex-col justify-between min-h-[175px] select-none">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                                <span class="text-sm font-black text-slate-900">1${colName} 貨架</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isFloodRisk ? 'bg-rose-100 text-rose-800' : (stack.length === MAX_LAYERS ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600')}">
+                                    ${isFloodRisk ? '積水警戒' : `${stack.length}/3 層`}
+                                </span>
+                            </div>
+                            <div class="flex-1 flex flex-col justify-center">
+                                ${bodyHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 空位分析
+            const vacEl = document.getElementById('shelf-vacancy-summary');
+            if (vacEl) {
+                vacEl.innerHTML = COL_NAMES.map((colName, c) => {
+                    const len = appState.shelves[c].length;
+                    const freeLayers = [];
+                    for (let z = len + 1; z <= MAX_LAYERS; z++) {
+                        freeLayers.push(z === 1 ? '第1層(低窪)' : `第${z}層(防汛)`);
+                    }
+                    return `
+                        <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-3 py-2">
+                            <span class="font-extrabold text-slate-800">1${colName} 儲位</span>
+                            <span class="font-bold ${freeLayers.length > 0 ? 'text-emerald-600' : 'text-amber-600'}">
+                                ${freeLayers.length > 0 ? `空位：${freeLayers.join('、')}` : '已滿載 (3/3)'}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 檢查積水區是否影響貨架
+            const riskCols = COL_NAMES.filter((_, idx) => isColumnNearFlood(idx));
+            const warnBox = document.getElementById('shelf-flood-warning-box');
+            if (warnBox) {
+                if (riskCols.length > 0) {
+                    warnBox.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-900 space-y-2';
+                    warnBox.innerHTML = `
+                        <div class="font-extrabold text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>低窪積水波及預警！</div>
+                        <div>地面積水封鎖區已鄰近 <b>${riskCols.map(n => '1' + n).join('、')}</b> 貨架第 1 層，建議立即啟動緊急移倉至 2F 乾燥避難區。</div>
+                        <button onclick="goEmergencyEvacuate()" class="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition">
+                            立即前往「緊急移倉避難」 →
+                        </button>
+                    `;
+                } else {
+                    warnBox.className = 'bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-1';
+                    warnBox.innerHTML = `
+                        <div class="font-extrabold text-emerald-700"><i class="fa-solid fa-shield-check mr-1"></i>儲位防汛狀態正常</div>
+                        <div>目前積水封鎖區未波及 1A~1E 貨架低層物資。</div>
+                    `;
+                }
+            }
+        }
+
+        function goEmergencyEvacuate() {
+            appState.workMode = 'typhoon';
+            appState.activeTab = 'picking';
+            saveState();
+            renderAllPanels();
+        }
+
+        function isColumnNearFlood(colIdx) {
+            const obs = new Set(appState.mazeObstacles);
+            return obs.has(`0,${colIdx}`) || obs.has(`1,${colIdx}`);
+        }
+
+        // ==================== 模組 C: 花東轉運站巡檢與倉內積水避障動線 ====================
+        const ZONE_META = [
+            { id: 'ROOT', name: '花東防災物流總控中心' },
+            { id: 'HL-N', name: '花蓮北區轉運站 (主倉)' },
+            { id: 'HL-N-1F', name: '花蓮站 1F 低窪防汛區' },
+            { id: 'HL-N-2F', name: '花蓮站 2F 高架乾燥倉' },
+            { id: 'YL-MID', name: '玉里縱谷中繼補給站' },
+            { id: 'TT-S', name: '台東南區海線轉運站' },
+            { id: 'MT-W', name: '秀林／太魯閣山區前進倉' }
+        ];
+
+        const ZONE_TRAVERSALS = {
+            preorder: ['ROOT', 'HL-N', 'HL-N-1F', 'HL-N-2F', 'YL-MID', 'TT-S', 'MT-W'],
+            inorder: ['HL-N-1F', 'HL-N', 'HL-N-2F', 'ROOT', 'TT-S', 'YL-MID', 'MT-W'],
+            postorder: ['HL-N-1F', 'HL-N-2F', 'HL-N', 'TT-S', 'MT-W', 'YL-MID', 'ROOT']
+        };
+
+        function togglePriorityZone(zoneId) {
+            const set = new Set(appState.priorityZones);
+            if (set.has(zoneId)) set.delete(zoneId);
+            else set.add(zoneId);
+            appState.priorityZones = Array.from(set);
+            saveState();
+            renderZoneInspection();
+        }
+
+        function renderZoneInspection() {
+            const container = document.getElementById('zone-cards-container');
+            const priSet = new Set(appState.priorityZones);
+            if (container) {
+                container.innerHTML = ZONE_META.map(z => {
+                    const isPri = priSet.has(z.id);
+                    return `
+                        <button onclick="togglePriorityZone('${z.id}')" class="p-2.5 rounded-xl border text-left transition ${isPri ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400'}">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-extrabold">${z.name}</span>
+                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${isPri ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-500'}">${isPri ? '積水警戒' : '正常'}</span>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            const mode = document.getElementById('inspection-order-select')?.value || 'preorder';
+            const fullOrder = ZONE_TRAVERSALS[mode];
+            const priList = fullOrder.filter(id => priSet.has(id)).map(id => ZONE_META.find(z => z.id === id)?.name);
+            const normalList = fullOrder.filter(id => !priSet.has(id)).map(id => ZONE_META.find(z => z.id === id)?.name);
+
+            const outEl = document.getElementById('inspection-plan-output');
+            if (outEl) {
+                outEl.innerHTML = `
+                    <div class="text-rose-700 mb-1">① 積水受災優先巡檢：${priList.length > 0 ? priList.join(' → ') : '目前無標記積水警戒區'}</div>
+                    <div class="text-slate-700">② 常規站點例行巡檢：${normalList.join(' → ')}</div>
+                `;
+            }
+        }
+
+        function toggleSafetyMazeCell(r, c) {
+            if ((r === 0 && c === 0) || (r === 7 && c === 7)) {
+                showToast('物資集結口與救災裝車碼頭不可封鎖！', 'warn');
+                return;
+            }
+            const key = `${r},${c}`;
+            const set = new Set(appState.mazeObstacles);
+            if (set.has(key)) set.delete(key);
+            else set.add(key);
+            appState.mazeObstacles = Array.from(set);
+            saveState();
+            renderSafetyMaze();
+            renderShelfGrid();
+        }
+
+        function resetSafetyDefaults() {
+            appState.priorityZones = ['HL-N-1F', 'YL-MID'];
+            appState.mazeObstacles = ['1,1', '2,1', '3,1', '0,4', '1,4', '4,4', '5,4', '5,5', '6,2', '7,2'];
+            saveState();
+            renderZoneInspection();
+            renderSafetyMaze();
+            showToast('已還原預設颱風警戒與積水封鎖設定', 'info');
+        }
+
+        function clearAllObstacles() {
+            appState.mazeObstacles = [];
+            saveState();
+            renderSafetyMaze();
+            renderShelfGrid();
+            showToast('已解除全部積水封鎖區', 'success');
+        }
+
+        function computeBFSPath() {
+            const obs = new Set(appState.mazeObstacles);
+            const queue = [[0, 0, ['0,0']]];
+            const visited = new Set(['0,0']);
+            const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+            while (queue.length > 0) {
+                const [r, c, path] = queue.shift();
+                if (r === 7 && c === 7) return path;
+                for (const [dr, dc] of dirs) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    const key = `${nr},${nc}`;
+                    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !visited.has(key) && !obs.has(key)) {
+                        visited.add(key);
+                        queue.push([nr, nc, [...path, key]]);
+                    }
+                }
+            }
+            return [];
+        }
+
+        function renderSafetyMaze() {
+            const container = document.getElementById('safety-maze-grid');
+            if (!container) return;
+            const obsSet = new Set(appState.mazeObstacles);
+            const pathSet = new Set(computeBFSPath());
+
+            const badge = document.getElementById('maze-route-badge');
+            if (badge) {
+                if (pathSet.size > 0) {
+                    badge.className = 'px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold';
+                    badge.textContent = `安全避障通行：最短需 ${pathSet.size - 1} 步`;
+                } else {
+                    badge.className = 'px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold';
+                    badge.textContent = '警告：積水完全阻斷通道！請啟用抽水機排除';
+                }
+            }
+
+            let html = '';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const key = `${r},${c}`;
+                    const isStart = (r === 0 && c === 0);
+                    const isEnd = (r === 7 && c === 7);
+                    const isObs = obsSet.has(key);
+                    const isPath = pathSet.has(key);
+
+                    let cls = 'bg-white border-slate-200 hover:border-teal-500';
+                    let text = '';
+                    if (isStart) {
+                        cls = 'bg-emerald-500 border-emerald-600 text-white font-black';
+                        text = '起';
+                    } else if (isEnd) {
+                        cls = 'bg-rose-500 border-rose-600 text-white font-black';
+                        text = '終';
+                    } else if (isObs) {
+                        cls = 'bg-sky-500 border-sky-600 text-white';
+                        text = '<i class="fa-solid fa-water text-[11px]"></i>';
+                    } else if (isPath) {
+                        cls = 'bg-amber-300 border-amber-400 text-amber-950 font-black';
+                        text = '•';
+                    }
+
+                    html += `<div onclick="toggleSafetyMazeCell(${r}, ${c})" class="cursor-pointer rounded-lg border ${cls} flex items-center justify-center text-xs select-none transition">${text}</div>`;
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        // ==================== 模組 E: 救災急件優先揀貨出庫與總搬運次數 ====================
+        function getShelvedCargosWithPos() {
+            const list = [];
+            for (let c = 0; c < COLS; c++) {
+                const stackLen = appState.shelves[c].length;
+                appState.shelves[c].forEach((cid, layerIdx) => {
+                    const cargo = getCargoById(cid);
+                    if (cargo) {
+                        const blockersAbove = stackLen - 1 - layerIdx;
+                        const moveCost = blockersAbove * 2;
+                        list.push({ cargo, col: c, layerIdx, moveCost, locationType: 'SHELF' });
+                    }
+                });
+            }
+            const safeStack = appState.emergencySafeStack || [];
+            safeStack.forEach((cid, layerIdx) => {
+                const cargo = getCargoById(cid);
+                if (cargo) {
+                    const blockersAbove = safeStack.length - 1 - layerIdx;
+                    list.push({ cargo, col: -1, layerIdx, moveCost: blockersAbove * 2, locationType: 'SAFE' });
+                }
+            });
+
+            list.sort((a, b) => {
+                if (a.cargo.urgent !== b.cargo.urgent) return a.cargo.urgent ? -1 : 1;
+                if (a.moveCost !== b.moveCost) return a.moveCost - b.moveCost;
+                return a.cargo.fifoSeq - b.cargo.fifoSeq;
+            });
+            return list;
+        }
+
+        function executeSingleOutbound() {
+            const queue = getShelvedCargosWithPos();
+            if (queue.length === 0) {
+                showToast('貨架與安全區已無待出庫物資（若物資尚未上架，請先至「防汛貨架上架」）', 'info');
+                return false;
+            }
+
+            const { cargo, col, locationType } = queue[0];
+            const stack = locationType === 'SAFE' ? appState.emergencySafeStack : appState.shelves[col];
+            const shelfLabel = locationType === 'SAFE' ? '2F 乾燥安全避難區' : `1${COL_NAMES[col]} 貨架`;
+            const tempMoved = [];
+
+            while (stack.length > 0 && stack[stack.length - 1] !== cargo.id) {
+                const blockerId = stack.pop();
+                const blocker = getCargoById(blockerId);
+                tempMoved.push(blockerId);
+                appState.totalMoves++;
+                appState.outboundLogs.unshift(
+                    `<span class="text-amber-700 font-bold">[暫存移開 +1]</span> 為取出 <b>#${cargo.id}</b>，將 ${shelfLabel} 上層 <b>#${blockerId} (${blocker?.name || ''})</b> 移至防水暫存區（累計調度搬運：${appState.totalMoves} 次）`
+                );
+            }
+
+            stack.pop();
+            appState.cargos = appState.cargos.filter(c => c.id !== cargo.id);
+            appState.shippedList.push({
+                ...cargo,
+                shippedAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            });
+            appState.outboundLogs.unshift(
+                `<span class="text-emerald-700 font-bold">[集結出庫]</span> <b>#${cargo.id} ${cargo.name} (${cargo.weight}kg)</b> ${cargo.urgent ? '<span class="text-rose-600 font-bold">[救災急件🔥]</span>' : '[FIFO重建件]'} 已從 ${shelfLabel} 出庫集結！`
+            );
+
+            while (tempMoved.length > 0) {
+                const returnId = tempMoved.pop();
+                stack.push(returnId);
+                appState.totalMoves++;
+                appState.outboundLogs.unshift(
+                    `<span class="text-teal-700 font-bold">[暫存歸位 +1]</span> 將暫存物資 <b>#${returnId}</b> 放回 ${shelfLabel}（累計調度搬運：${appState.totalMoves} 次）`
+                );
+            }
+
+            saveState();
+            renderOutboundView();
+            return true;
+        }
+
+        function executeAllOutbound() {
+            let count = 0;
+            while (executeSingleOutbound()) {
+                count++;
+                if (count > 50) break;
+            }
+            if (count > 0) {
+                showToast(`已完成全部 ${count} 件救災物資出庫集結！累計搬運 ${appState.totalMoves} 次`, 'success');
+            }
+        }
+
+        function resetOutboundLogs() {
+            appState.shippedList = [];
+            appState.totalMoves = 0;
+            appState.outboundLogs = [];
+            saveState();
+            renderOutboundView();
+            showToast('已清空出庫集結紀錄與搬運計數', 'info');
+        }
+
+        function renderOutboundView() {
+            const queue = getShelvedCargosWithPos();
+            const qCount = document.getElementById('outbound-queue-count');
+            if (qCount) qCount.textContent = `待出庫集結：${queue.length} 件`;
+
+            const previewEl = document.getElementById('outbound-priority-preview');
+            if (previewEl) {
+                if (queue.length === 0) {
+                    previewEl.innerHTML = '<span class="text-xs text-slate-400">目前無待出庫集結物資</span>';
+                } else {
+                    previewEl.innerHTML = queue.map((q, idx) => `
+                        <div class="px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${idx === 0 ? 'bg-teal-700 text-white border-teal-700 shadow-xs' : (q.cargo.urgent ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-white text-slate-700 border-slate-200')}">
+                            <span>${idx === 0 ? '下一件：' : `${idx + 1}.`} #${q.cargo.id}</span>
+                            <span>(${q.cargo.weight}kg)</span>
+                            ${q.cargo.urgent ? '<span>🔥</span>' : ''}
+                        </div>
+                    `).join('');
+                }
+            }
+
+            const snapEl = document.getElementById('outbound-shelf-snapshot');
+            if (snapEl) {
+                const nextId = queue.length > 0 ? queue[0].cargo.id : null;
+                snapEl.innerHTML = COL_NAMES.map((colName, c) => {
+                    const stack = appState.shelves[c];
+                    return `
+                        <div class="bg-white border border-slate-200 rounded-xl p-2 min-h-[96px] flex flex-col justify-between">
+                            <div class="text-[11px] font-extrabold text-slate-500 flex justify-between">
+                                <span>1${colName}</span>
+                                <span>${stack.length}/3</span>
+                            </div>
+                            <div class="space-y-1 mt-1">
+                                ${stack.length === 0
+                                    ? '<div class="text-[10px] text-slate-300 text-center py-3">空</div>'
+                                    : [...stack].reverse().map(cid => {
+                                        const item = getCargoById(cid);
+                                        if (!item) return '';
+                                        const isNext = cid === nextId;
+                                        return `
+                                            <div class="px-1.5 py-0.5 rounded text-[10px] font-bold flex justify-between ${isNext ? 'bg-amber-300 text-amber-950' : (item.urgent ? 'bg-rose-100 text-rose-800' : 'bg-teal-50 text-teal-800')}">
+                                                <span>#${item.id}${item.urgent ? '🔥' : ''}</span>
+                                                <span>${item.weight}k</span>
+                                            </div>
+                                        `;
+                                    }).join('')
+                                }
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const movesEl = document.getElementById('outbound-total-moves');
+            if (movesEl) movesEl.textContent = appState.totalMoves;
+
+            const shippedEl = document.getElementById('shipped-badges-container');
+            if (shippedEl) {
+                if (appState.shippedList.length === 0) {
+                    shippedEl.innerHTML = '<span class="text-xs text-slate-400">尚未執行出庫集結作業</span>';
+                } else {
+                    shippedEl.innerHTML = appState.shippedList.map((item, idx) => `
+                        <span class="px-2.5 py-1 rounded-lg border text-xs font-bold ${item.urgent ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}">
+                            ${idx + 1}. #${item.id} ${item.name} (${item.weight}kg)
+                        </span>
+                    `).join('');
+                }
+            }
+
+            const logsEl = document.getElementById('outbound-operation-logs');
+            if (logsEl) {
+                if (appState.outboundLogs.length === 0) {
+                    logsEl.innerHTML = '<div class="text-slate-400">點擊「出庫下一件物資」或「一鍵全部出庫集結」開始核銷庫存...</div>';
+                } else {
+                    logsEl.innerHTML = appState.outboundLogs.map(html => `
+                        <div class="bg-slate-50 border border-slate-100 px-2.5 py-1.5 rounded-lg text-slate-700 leading-relaxed">${html}</div>
+                    `).join('');
+                }
+            }
+        }
+
+        // ==================== 模組 F: 救災車隊裝載排程與 CSV 匯出 ====================
+        function applyVehiclePreset(cap, note) {
+            appState.vehicleCapacity = cap;
+            appState.vehicleNote = note;
+            const slider = document.getElementById('dispatch-capacity-slider');
+            if (slider) slider.value = cap;
+            saveState();
+            renderDispatchPlan();
+            showToast(`已切換派車規格：${note}`, 'info');
+        }
+
+        function getDispatchCargoList() {
+            const mode = document.getElementById('dispatch-source-select')?.value || 'auto';
+            if (mode === 'shipped_only') {
+                return appState.shippedList;
+            }
+            if (mode === 'all_cargos') {
+                return [...appState.cargos].sort((a, b) => {
+                    if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+                    return a.fifoSeq - b.fifoSeq;
+                });
+            }
+            if (appState.shippedList.length > 0) {
+                return appState.shippedList;
+            }
+            return [...appState.cargos].sort((a, b) => {
+                if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+                return a.fifoSeq - b.fifoSeq;
+            });
+        }
+
+        function computeTruckAllocation() {
+            const slider = document.getElementById('dispatch-capacity-slider');
+            const maxCap = slider ? (parseInt(slider.value, 10) || appState.vehicleCapacity || 15) : (appState.vehicleCapacity || 15);
+            const list = getDispatchCargoList();
+
+            const trucks = [];
+            let current = { items: [], totalWeight: 0 };
+
+            list.forEach(item => {
+                if (item.weight > maxCap) {
+                    if (current.items.length > 0) {
+                        trucks.push(current);
+                        current = { items: [], totalWeight: 0 };
+                    }
+                    trucks.push({ items: [item], totalWeight: item.weight, overweight: true });
+                } else if (current.totalWeight + item.weight <= maxCap) {
+                    current.items.push(item);
+                    current.totalWeight += item.weight;
+                } else {
+                    trucks.push(current);
+                    current = { items: [item], totalWeight: item.weight };
+                }
+            });
+            if (current.items.length > 0) trucks.push(current);
+            return trucks;
+        }
+
+        function renderDispatchPlan() {
+            const slider = document.getElementById('dispatch-capacity-slider');
+            const maxCap = slider ? (parseInt(slider.value, 10) || 15) : 15;
+            appState.vehicleCapacity = maxCap;
+            const capText = document.getElementById('dispatch-capacity-text');
+            if (capText) capText.textContent = `${maxCap} kg`;
+
+            const noteEl = document.getElementById('dispatch-vehicle-note');
+            if (noteEl) noteEl.textContent = `目前派遣規格：${appState.vehicleNote || '3.5噸防汛標準貨車（鄉鎮主幹道配送）'}`;
+
+            const trucks = computeTruckAllocation();
+            const totalWeight = trucks.reduce((s, t) => s + t.totalWeight, 0);
+
+            const summaryBadge = document.getElementById('dispatch-summary-badge');
+            if (summaryBadge) {
+                summaryBadge.textContent = `共需 ${trucks.length} 輛救災車次 • 總物資重 ${totalWeight} kg`;
+            }
+
+            const container = document.getElementById('dispatch-trucks-list');
+            if (!container) return;
+
+            if (trucks.length === 0) {
+                container.innerHTML = '<div class="bg-slate-50 border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400">目前無可排程的救災物資資料</div>';
+                return;
+            }
+
+            container.innerHTML = trucks.map((t, idx) => {
+                const pct = Math.min(100, Math.round((t.totalWeight / maxCap) * 100));
+                const hasUrgent = t.items.some(i => i.urgent);
+                return `
+                    <div class="bg-white border ${t.overweight ? 'border-rose-300' : 'border-slate-200'} rounded-2xl p-4 shadow-2xs space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg ${hasUrgent ? 'bg-rose-50 text-rose-600' : 'bg-teal-50 text-teal-700'} flex items-center justify-center text-xs font-black">
+                                    <i class="fa-solid fa-truck-fast"></i>
+                                </span>
+                                <span class="text-sm font-extrabold text-slate-900">救災第 ${idx + 1} 車次</span>
+                                ${hasUrgent ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">含急件優先發車</span>' : ''}
+                            </div>
+                            <span class="text-xs font-extrabold ${t.overweight ? 'text-rose-600' : 'text-emerald-700'}">
+                                裝載重量：${t.totalWeight} / ${maxCap} kg (${pct}%) ${t.overweight ? '⚠️ 超過山區單車限重' : ''}
+                            </span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div style="width: ${pct}%" class="h-full ${t.overweight ? 'bg-rose-500' : 'bg-teal-700'}"></div>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            ${t.items.map(item => `
+                                <span class="px-2.5 py-1 rounded-xl border text-xs font-bold ${item.urgent ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-slate-50 border-slate-200 text-slate-800'}">
+                                    #${item.id} ${item.name} • <b>${item.weight}kg</b> ${item.urgent ? '🔥' : ''}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function exportDispatchCSV() {
+            const trucks = computeTruckAllocation();
+            if (trucks.length === 0) {
+                showToast('目前無救災派車資料可匯出', 'warn');
+                return;
+            }
+            const rows = [['車次', '派遣車型規格', '物資編號', '物資名稱/受援單號', '重量(kg)', '配送優先級']];
+            trucks.forEach((t, idx) => {
+                t.items.forEach(item => {
+                    rows.push([
+                        `救災第${idx + 1}車`,
+                        `"${(appState.vehicleNote || '').replace(/"/g, '""')}"`,
+                        `#${item.id}`,
+                        `"${item.name.replace(/"/g, '""')}"`,
+                        item.weight,
+                        item.urgent ? '救災急件' : '重建一般件'
+                    ]);
+                });
+            });
+            const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `EastTW_Disaster_Dispatch_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出花東救災補給派車單 (CSV)！', 'success');
+        }
+
+        // ==================== 初始化 ====================
+        function renderAllPanels() {
+            const slider = document.getElementById('dispatch-capacity-slider');
+            if (slider && appState.vehicleCapacity) slider.value = appState.vehicleCapacity;
+            switchWorkMode(appState.workMode);
+            renderInboundTable();
+            renderShelfGrid();
+            renderZoneInspection();
+            renderSafetyMaze();
+            computeImmediatePickingPlan();
+            renderOutboundView();
+            renderDispatchPlan();
+            updateGlobalKPIs();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderAllPanels);
+        } else {
+            renderAllPanels();
+        }
+    </script>
+</body>
+</html>
